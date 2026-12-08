@@ -7,10 +7,11 @@ for its round-two launch or resume rules. Use [Prepare](prepare.md) for a fresh
 continuation review and [Finish](finish.md) for CLEAN, a gate at the round
 limit, or human arbitration.
 
-1. Call `get_review_summary` first. If it reports `REVIEW_SUBMITTED`, call
-   `get_review` once to load the full findings and evidence. Present every
-   finding from the ledger's `findings` with its ID, severity, one-line summary,
-   and location.
+1. When `wait_command` has just printed the round's verdict, work from that
+   output. Otherwise call `get_review_summary` first, and if it reports
+   `REVIEW_SUBMITTED`, call `get_review` once to load the full findings and
+   evidence. Present every finding from the ledger's `findings` with its ID,
+   severity, one-line summary, and location.
 2. Address every open finding. For each finding choose exactly one:
    - `fixed`: every location and every clause the finding names is done at the
      new head, including any test or documentation it asks for. Check the
@@ -73,11 +74,15 @@ limit, or human arbitration.
    rereview round captured its files or commit. Do not infer that metadata from
    the workspace or session text.
 5. Record the new summary's `state_version`, report `WAITING_FOR_REREVIEW`,
-   follow the selected provider's round-two launch or resume rules, and use `wait_for_review_state` to observe
+   and follow the selected provider's round-two launch or resume rules. After
+   `launch_local_reviewer`, run its `wait_command` in the background; when it
+   exits 0, its output holds the decisions, the open findings, and the next
+   action. Otherwise use `wait_for_review_state` to observe
    the next transition. Treat `timed_out` as an expected in-progress result and
-   continue with the same `state_version` as described in [Prepare](prepare.md). When rereview
-   completes, call `get_review` again. Present every per-finding decision and
-   any new finding from its `rereview_decisions` and `findings`. If it reaches
+   continue with the same `state_version` as described in [Prepare](prepare.md),
+   and when rereview completes, call `get_review` again. Present every
+   per-finding decision and any new finding from the ledger's
+   `rereview_decisions` and `findings`. If it reaches
    `HUMAN_REQUIRED`, state the concrete escalation reason from the full ledger.
    If it reaches `CONTINUABLE_FINDINGS` or `HUMAN_REQUIRED` and
    `get_review_summary` reports `FINALIZE_LOCAL_GATE`, only `minor` or `nit`

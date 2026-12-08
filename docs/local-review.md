@@ -34,8 +34,27 @@ neither the rationale nor a reconstructed intent.
 
 The pending review has a `review_id` and starts in `WAITING_FOR_REVIEW`.
 Use `get_review_summary` for the compact state, next action, current snapshot,
-and active versus all-time finding counts. Pass its `state_version` to
-`wait_for_review_state`; the tool waits 25 seconds by default, configurable up
+and active versus all-time finding counts.
+
+After a launch, wait with the command the launcher names. The result of
+`launch_local_reviewer`, and of no other tool, carries `wait_command`: a shell
+line that runs the packaged `server/review-wait.mjs` for this review and this
+store. The author runs it in the background. It reads the ledger until one of
+two things happens:
+
+- The review no longer waits for a reviewer. It prints every finding in full
+  after round one, or the decisions and the findings still open after a
+  rereview, then the next action, and exits 0.
+- A launched reviewer, or any one run of a lens round, has exited without
+  submitting a verdict. It prints the exit receipt and the `process.log` path
+  and exits 3, and `launch_local_reviewer` can start a replacement.
+
+The command writes nothing and has no timeout. If the host stops it, run it
+again; that proves nothing about the reviewer. It exits 2 for invalid
+arguments and 1 when the ledger cannot be read.
+
+On a host without a shell, or for a human-paced reviewer, pass the summary's
+`state_version` to `wait_for_review_state`; the tool waits 25 seconds by default, configurable up
 to 30 seconds, and returns the same compact summary without repeated full-ledger
 polling. A timed-out wait is expected while a human-paced review is still in
 progress; call it again with the same `state_version`, or resume when the user

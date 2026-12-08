@@ -3096,21 +3096,27 @@ function carriedSelection(review) {
   };
 }
 
+export const WAITING_FOR_REVIEWER_STATUSES = Object.freeze(["WAITING_FOR_REVIEW", "WAITING_FOR_LENS_REVIEW", "WAITING_FOR_REREVIEW"]);
+
+// Where a waiting round's verdict is still owed: a plain round has one slot,
+// the round itself, and a lens round one per run that has not submitted.
+export function pendingReviewerSlots(review) {
+  const round = review.rounds.at(-1);
+  return review.status === "WAITING_FOR_LENS_REVIEW"
+    ? round.runs.filter((entry) => entry.submitted_at == null) : [round];
+}
+
 export async function launchLocalReviewer(storeRoot, reviewId, expectedStateVersion, { model, reasoningEffort } = {}) {
-  // A lens round launches every run that has not submitted and has no live
-  // or indeterminate attempt; a plain round has one slot, the round itself.
+  // Every pending slot with no live or indeterminate attempt is launched.
   const launchSlots = async (review) => {
     if (review.state_version !== expectedStateVersion) throw new Error("review state_version mismatch");
     if (reviewerProviderFor(review) !== "CODEX_TASK") throw new Error("Automatic launch unavailable for this provider");
-    const round = review.rounds.at(-1);
-    const slots = review.status === "WAITING_FOR_LENS_REVIEW"
-      ? round.runs.filter((entry) => entry.submitted_at == null) : [round];
     const free = [];
-    for (const slot of slots) {
+    for (const slot of pendingReviewerSlots(review)) {
       if (!slot.reviewer_dispatch || await readDispatchReceipt(slot.reviewer_dispatch.attempt_root, "exit.json")) free.push(slot);
     }
     if (free.length === 0) throw new Error("Reviewer dispatch is running or indeterminate; do not launch a concurrent replacement");
-    if (!["WAITING_FOR_REVIEW", "WAITING_FOR_LENS_REVIEW", "WAITING_FOR_REREVIEW"].includes(review.status)) throw new Error("Review is not pending");
+    if (!WAITING_FOR_REVIEWER_STATUSES.includes(review.status)) throw new Error("Review is not pending");
     return free;
   };
   // A model listing can outlast the lock's wait, so the request is resolved

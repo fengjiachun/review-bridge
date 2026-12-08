@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -107,6 +108,15 @@ function response(value) {
   };
 }
 
+const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+
+// Runs in the author's shell, so it names `node`: in a desktop extension host
+// this server's own executable is the app binary.
+function reviewWaitCommand(reviewId) {
+  const script = fileURLToPath(new URL("./review-wait.mjs", import.meta.url));
+  return `node ${shellQuote(script)} ${reviewId} --store ${shellQuote(storeRoot)}`;
+}
+
 async function summarized(pendingReview) {
   return reviewSummary(await pendingReview);
 }
@@ -198,12 +208,15 @@ const rereviewDecisionSchema = z.union([
 if (role === "author") {
   register("launch_local_reviewer", {
     title: "Launch the local Codex reviewer",
-    description: "After authorization to start, launch Codex on this MCP host. By default the model comes from the host's Codex configuration and reasoning effort is high. Pass model and/or reasoning_effort only when the user chose them (see list_reviewer_models): they are checked against a fresh listing, and an unlisted model or unsupported effort is refused, never substituted. A choice carries to the review's later rounds until the user chooses again; a new review starts at the defaults. Closed stdin, neutral cwd, sandbox and memory restrictions. A running or indeterminate dispatch blocks duplicates. In a lens round each call starts every run that has not submitted and has no running or indeterminate attempt. Exit logs do not prove a review verdict or remote model identity.",
+    description: "After authorization to start, launch Codex on this MCP host. By default the model comes from the host's Codex configuration and reasoning effort is high. Pass model and/or reasoning_effort only when the user chose them (see list_reviewer_models): they are checked against a fresh listing, and an unlisted model or unsupported effort is refused, never substituted. A choice carries to the review's later rounds until the user chooses again; a new review starts at the defaults. Closed stdin, neutral cwd, sandbox and memory restrictions. A running or indeterminate dispatch blocks duplicates. In a lens round each call starts every run that has not submitted and has no running or indeterminate attempt. Exit logs do not prove a review verdict or remote model identity. The result adds wait_command, a shell line to run in the background: it exits once the round's verdict is in the ledger and prints it, or once a reviewer process exited without one.",
     inputSchema: {
       review_id: z.string(), expected_state_version: z.number().int(),
       model: z.string().min(1).optional(), reasoning_effort: z.string().min(1).optional(),
     },
-  }, (input) => summarized(launchLocalReviewer(storeRoot, input.review_id, input.expected_state_version, { model: input.model, reasoningEffort: input.reasoning_effort })));
+  }, async (input) => ({
+    ...await summarized(launchLocalReviewer(storeRoot, input.review_id, input.expected_state_version, { model: input.model, reasoningEffort: input.reasoning_effort })),
+    wait_command: reviewWaitCommand(input.review_id),
+  }));
 
   register("list_reviewer_models", {
     title: "List the local Codex reviewer's models",

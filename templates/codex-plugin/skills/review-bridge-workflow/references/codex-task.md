@@ -79,13 +79,28 @@ launch between them.
    the reviewer, since the request is then no longer the whole handoff — or
    blocks the launch waiting for an EOF that never comes. Run the launch so it
    does not block step 3 — background it or use a separate terminal.
-3. Wait with `wait_for_review_state` on the recorded `state_version`, treating
-   `timed_out` as the expected in-progress result described in Prepare. When
-   the state changes, hand the review to Handle findings, which owns narrating
-   every finding from the ledger and, after `submit_resolutions`, every
-   persisted disposition. `codex exec` prints the reviewer's transcript on
-   stdout and exits nonzero on failure, so read its output before assuming a
-   review that never arrives is merely slow. `get_review_summary` exposes
+3. Run the returned `wait_command` in the background, exactly as given, and
+   continue when it exits:
+   - Exit 0: the review is no longer waiting for its reviewer. The output is
+     the round's verdict from the ledger and the next action. Hand it to
+     Handle findings, which owns narrating every finding from the ledger and,
+     after `submit_resolutions`, every persisted disposition.
+   - Exit 3: a reviewer process exited and the ledger, read after its exit
+     receipt, holds no verdict from it. The output names the run in a lens
+     round, the receipt, and the process log. Read the log, then call
+     `launch_local_reviewer` for a replacement with the printed
+     `state_version`, or the summary's if the ledger has moved since, and run
+     the new `wait_command`.
+   - Anything else, including the host stopping the command at its own limit,
+     says nothing about the reviewer. Run the same command again, or report
+     the error if it repeats.
+
+   On a host without a shell, or for a `CODEX_TASK` reviewer started by hand,
+   wait with `wait_for_review_state` on the recorded `state_version` instead,
+   treating `timed_out` as the expected in-progress result described in
+   Prepare. `codex exec` prints the reviewer's transcript on stdout and exits
+   nonzero on failure, so read its output before assuming a review that never
+   arrives is merely slow. `get_review_summary` exposes
    `reviewer_dispatch.exit` once the process exits and its private log path is
    `<attempt_root>/process.log`. An absent exit means running or indeterminate;
    it never permits a concurrent replacement. After a confirmed exit without a
@@ -98,11 +113,12 @@ launch between them.
    run, judging each run by its own `submitted` flag rather than by the
    round's verdict: a run without `exit` is never replaced, and a run with
    `exit` and `submitted: false` exited without submitting and is relaunched
-   by calling `launch_local_reviewer` again, which starts only such runs. The
-   wait returns no exit receipts, so after each `timed_out` result in a lens
-   round call `get_review_summary` and inspect every run before waiting again
-   with the same `state_version`. The round's verdict forms when all three have
-   submitted.
+   by calling `launch_local_reviewer` again, which starts only such runs.
+   `wait_command` ends with exit 3 as soon as any one run has exited without
+   submitting. `wait_for_review_state` returns no exit receipts, so when using
+   it in a lens round, after each `timed_out` result call `get_review_summary`
+   and inspect every run before waiting again with the same `state_version`.
+   The round's verdict forms when all three have submitted.
 
 The launch discipline is fixed, and it states what must never happen rather
 than counting launches. Never run two reviewers on the same round at once —

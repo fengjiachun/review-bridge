@@ -91,7 +91,12 @@ and style alone do not justify removal; keep cleanup within the change's scope.
 Prefer supported state-change waits or long polling over repeatedly collecting
 the same state.
 
-For local review, use `wait_for_review_state` with the recorded `state_version`.
+After `launch_local_reviewer`, run the `wait_command` it returned in the
+background and continue when it exits; [CODEX_TASK](references/codex-task.md)
+step 3 says what each exit code means.
+
+For a human-paced or other provider's reviewer, or on a host without a shell,
+use `wait_for_review_state` with the recorded `state_version`.
 It waits 25 seconds by default and accepts at most 30 seconds. A `timed_out`
 result is expected while review remains in progress: call again with the same
 `state_version` until `changed` is true, or report the summary and resume when

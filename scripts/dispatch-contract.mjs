@@ -137,7 +137,19 @@ export const CODEX_TASK_DISPATCH_CONTRACT = {
       /[Rr]ecord the returned `review_id` and `state_version`/,
     ],
     [
-      "the wait is bound to the recorded state version",
+      "the launch is followed by its returned wait command",
+      /Run the returned `wait_command` in the background, exactly as given, and continue when it exits/,
+    ],
+    [
+      "the wait command's exit 3 is what permits a replacement",
+      /Exit 3: a reviewer process exited and the ledger, read after its exit receipt, holds no verdict from it/,
+    ],
+    [
+      "a stopped wait command says nothing about the reviewer",
+      /including the host stopping the command at its own limit, says nothing about the reviewer/,
+    ],
+    [
+      "without a shell the wait is bound to the recorded state version",
       /`wait_for_review_state` on the recorded `state_version`/,
     ],
     ["findings are narrated from the ledger", /narrating every finding from the ledger/],

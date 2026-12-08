@@ -124,6 +124,9 @@ test("only a run that exited without submitting is relaunched", async (t) => {
   const summary = await current.getReviewSummary(context.store, review.id);
   assert.deepEqual(summary.runs.map((entry) => [entry.run, entry.submitted, entry.reviewer_dispatch.exit?.code ?? null]),
     [["general", true, 0], ["tests", false, null], ["design", false, 0]]);
+  const waitedOut = spawnSync(process.execPath, ["src/review-wait.mjs", review.id, "--store", context.store], { encoding: "utf8" });
+  assert.equal(waitedOut.status, 3, waitedOut.stderr);
+  assert.deepEqual(waitedOut.stdout.match(/^Reviewer .*$/gm), [`Reviewer ${design.task_id} (design run) exited, and no verdict was submitted.`]);
   const relaunched = await context.core.launchLocalReviewer(context.store, review.id, summary.state_version);
   const after = relaunched.rounds[0].runs.map((entry) => entry.reviewer_dispatch.task_id);
   assert.equal(after[0], general.task_id);

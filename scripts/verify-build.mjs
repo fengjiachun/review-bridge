@@ -473,6 +473,7 @@ assert.match(
   /Findings must be a formal review with its complete\s+structurally\s+attached Codex review comments/,
 );
 assert.match(workflowSkill, /get_review_summary/);
+assert.match(workflowSkill, /After `launch_local_reviewer`, run the `wait_command` it returned/);
 assert.match(workflowSkill, /wait_for_review_state/);
 assert.match(workflowSkill, /export_human_arbitration/);
 assertDispatchContract(
@@ -804,6 +805,13 @@ try {
   assert.equal(findings.results[0].evidence.ledger_path, path.join(directory, "review.json"));
 } finally {
   await fsp.rm(findingsStore, { recursive: true, force: true });
+}
+
+// Every packaged server can run as the author and register
+// launch_local_reviewer, whose wait_command names the script beside it.
+for (const server of [authorServer, reviewerServer, hermesServer, deepseekServer]) {
+  const help = run(process.execPath, [path.join(path.dirname(server), "review-wait.mjs"), "--help"], path.dirname(server));
+  assert.match(help, /Usage: review-wait\.mjs <review_id> \[--store <path>\]/);
 }
 
 const mcpConfig = await readJson(path.join(pluginRoot, ".mcp.json"));
@@ -1299,6 +1307,9 @@ try {
     assert.equal(launched.reviewer_configuration.observed.status, "unavailable");
     const { waitForExit } = await import(pathToFileURL(path.join(projectRoot, "test", "helpers", "codex-runtime.mjs")));
     assert.equal((await waitForExit(launched.reviewer_dispatch.attempt_root)).code, 0);
+    // The fixture reviewer exits without a verdict.
+    const waited = spawnSync(launched.wait_command, { shell: true, encoding: "utf8" });
+    assert.equal(waited.status, 3, waited.stderr);
     const executed = JSON.parse(await fsp.readFile(path.join(temporary, "claude-author-store", "codex-runtime", "executed.json"), "utf8"));
     assert.ok(executed.args.includes('model_reasoning_effort="high"') && !executed.args.includes("--model"));
   } finally {
