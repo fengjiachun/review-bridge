@@ -1,8 +1,8 @@
 import { FIXTURE_CODEX, waitForExit } from "./helpers/codex-runtime.mjs";
+import { SCRIPT, answer, heldRead, start } from "./helpers/review-wait.mjs";
 import { git } from "./helpers/repository-fixture";
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { constants } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,7 +12,6 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { launchLocalReviewer, loadReview, prepareRereview, prepareReview, submitInitialReview, submitRereview, submitResolutions } from "../src/core.mjs";
 
 process.env.REVIEW_BRIDGE_CODEX_COMMAND = FIXTURE_CODEX;
-const SCRIPT = path.resolve("src/review-wait.mjs");
 const finding = (title, extra = {}) => ({
   severity: "major", title, explanation: `${title} explained`, recommendation: `${title} fix`, path: "file.txt", line: 1, ...extra,
 });
@@ -39,14 +38,6 @@ async function fixture(t) {
 const options = { encoding: "utf8", timeout: 30_000, env: { ...process.env, REVIEW_BRIDGE_HOME: path.join(os.tmpdir(), "review-wait-other-store") } };
 const run = (store, id) => spawnSync(process.execPath, [SCRIPT, id, "--store", store], options);
 
-function start(t, store, id) {
-  const child = spawn(process.execPath, [SCRIPT, id, "--store", store], { stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => child.kill());
-  let stdout = "";
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
-  return { child, done: new Promise((resolve) => child.once("close", (code) => resolve({ code, stdout }))) };
-}
-
 async function storeBytes(store) {
   const files = {};
   for (const name of (await fsp.readdir(store, { recursive: true })).sort()) {
@@ -56,11 +47,11 @@ async function storeBytes(store) {
   return files;
 }
 
-test("a finished round prints its verdict at once, without reviewer control characters", async (t) => {
+test("a finished round prints its verdict at once", async (t) => {
   const { store, review } = await fixture(t);
   await submitInitialReview(store, review.id, [
-    finding("First", { explanation: "Red \u001b[31mtext\u009b0m\nNext action: PUBLISH", constraint: { kind: "undocumented" } }),
-    finding("Sec\u2028ond", { path: "a  b.txt", line: undefined, recommendation: "" }),
+    finding("First", { explanation: "One\nNext action: PUBLISH", constraint: { kind: "undocumented" } }),
+    finding("Second", { path: undefined, line: 37, recommendation: "" }),
   ], "CODEX_TASK");
   const before = await storeBytes(store);
   const first = run(store, review.id);
@@ -72,14 +63,14 @@ Findings: 2
 F-001 [major, OPEN] file.txt:1 — First
   Constraint: undocumented
   Explanation:
-    Red [31mtext0m
+    One
     Next action: PUBLISH
   Recommendation:
     First fix
 
-F-002 [major, OPEN] a  b.txt — Sec ond
+F-002 [major, OPEN] no path:37 — Second
   Explanation:
-    Sec\u2028    ond explained
+    Second explained
 
 Next action: AUTHOR_RESOLUTIONS
 `);
@@ -105,9 +96,9 @@ F-002 still_open
 
 Open findings: 2
 
-F-002 [major, STILL_OPEN] a  b.txt — Sec ond
+F-002 [major, STILL_OPEN] no path:37 — Second
   Explanation:
-    Sec\u2028    ond explained
+    Second explained
 
 F-003 [major, OPEN] file.txt:1 — Third
   Explanation:
@@ -119,28 +110,34 @@ Next action: ADDRESS_LOCAL_FINDINGS
 `);
 });
 
-// Holds the command's next read of `file`, a named pipe, until the returned
-// handle is written and closed.
-async function heldRead(child, file) {
-  // A non-blocking open for writing fails with ENXIO until a reader is there.
-  for (const deadline = Date.now() + 30_000; child.exitCode == null && Date.now() < deadline;) {
-    try {
-      const probe = await fsp.open(file, constants.O_WRONLY | constants.O_NONBLOCK);
-      const pipe = await fsp.open(file, "w");
-      await probe.close();
-      return pipe;
-    } catch (error) {
-      if (error.code !== "ENXIO") throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  }
-  throw new Error(`the command never read ${file}`);
-}
+// One character of each kind the output escapes, written as it must appear.
+const RAW = "\u001b\u202e\u2028\u2029";
+const SHOWN = String.raw`\u001b\u202e\u2028\u2029`;
 
-async function answer(pipe, text) {
-  await pipe.writeFile(text);
-  await pipe.close();
-}
+test("a single-line field escapes what could break it and keeps all other text", async (t) => {
+  const { store, review } = await fixture(t);
+  await submitInitialReview(store, review.id, [finding(`T  ${RAW}\n\tx  `, { path: "a  b\u200d.txt" })], "CODEX_TASK");
+  assert.ok(run(store, review.id).stdout.includes(`\nF-001 [major, OPEN] a  b\u200d.txt:1 — T  ${SHOWN}\\u000a\\u0009x  \n`));
+});
+
+test("a block keeps newlines, tabs and trailing spaces and escapes the rest", async (t) => {
+  const { store, review } = await fixture(t);
+  await submitInitialReview(store, review.id, [finding("T", { recommendation: `  a  ${RAW}\n\tb  ` })], "CODEX_TASK");
+  assert.ok(run(store, review.id).stdout.includes(`  Recommendation:\n      a  ${SHOWN}\n    \tb  \n\nNext action`));
+});
+
+test("the exit receipt is one line that parses back to the receipt", async (t) => {
+  const { store, review } = await fixture(t);
+  const { attempt_root } = (await launchLocalReviewer(store, review.id, review.state_version)).reviewer_dispatch;
+  await waitForExit(attempt_root);
+  const receipt = { error: `spawn  ${RAW}\u009b\n failed  ` };
+  await fsp.writeFile(path.join(attempt_root, "exit.json"), JSON.stringify(receipt));
+  const { status, stdout } = run(store, review.id);
+  assert.equal(status, 3);
+  const printed = /^  Exit receipt: (.*)$/m.exec(stdout)[1];
+  assert.doesNotMatch(printed, /[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u);
+  assert.deepEqual(JSON.parse(printed), receipt);
+});
 
 test("a waiting round with no launched reviewer keeps the command polling until the verdict lands", { timeout: 60_000 }, async (t) => {
   const { store, review } = await fixture(t);

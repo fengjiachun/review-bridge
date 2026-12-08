@@ -93,7 +93,7 @@ the same state.
 
 After `launch_local_reviewer`, run the `wait_command` it returned in the
 background and continue when it exits; [CODEX_TASK](references/codex-task.md)
-step 3 says what each exit code means.
+step 3 says what each exit code means and how to wait without a shell.
 
 For a human-paced or other provider's reviewer, or on a host without a shell,
 use `wait_for_review_state` with the recorded `state_version`.

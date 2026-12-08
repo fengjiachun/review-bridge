@@ -58,7 +58,8 @@ On a host without a shell, or for a human-paced reviewer, pass the summary's
 to 30 seconds, and returns the same compact summary without repeated full-ledger
 polling. A timed-out wait is expected while a human-paced review is still in
 progress; call it again with the same `state_version`, or resume when the user
-confirms the review is complete.
+confirms the review is complete. The wait returns no exit receipt, so when it
+times out on a launched reviewer, check `get_review_summary` for one.
 
 The tools that change the review -- `prepare_review`,
 `launch_local_reviewer`, `submit_resolutions`, `prepare_rereview`,

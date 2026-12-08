@@ -26,26 +26,28 @@ const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
   --store <path>  Override REVIEW_BRIDGE_HOME / the server's default store.
   --help          Show this help.
 
+  Control, text-direction and line-separator characters in ledger text are
+  shown as \\uXXXX escapes; get_review returns the exact text.
+
   Read-only: nothing is written, and no lock is taken.
   Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited
   without a verdict; 2: invalid arguments; 1: read failure.
 `;
 
-// Reviewer text is data: no control or text-reordering character reaches the
-// terminal, and indented blocks cannot pass for this command's own lines.
-const clean = (value) => String(value).replace(/(?![\n\t])[\p{Cc}\p{Bidi_Control}]/gu, "");
-const line = (value) => clean(value).replace(/[\n\t\p{Zl}\p{Zp}]/gu, " ");
-const block = (value) => clean(value).trimEnd().replace(/^/gm, "    ");
-const json = (value) => JSON.stringify(value).replace(/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu,
-  (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
+// Ledger text is data: a character that can control the terminal or break the
+// line structure is shown as an escape, and everything else is printed as is.
+const escape = (text, kept = "") => text.replace(/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu, (character) =>
+  kept.includes(character) ? character : `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
+// Indented, a block's lines cannot pass for this command's own.
+const block = (text) => escape(text, "\n\t").replace(/^/gm, "    ");
 
 function renderFinding(finding) {
-  const location = finding.path == null ? "no location" : `${finding.path}${finding.line == null ? "" : `:${finding.line}`}`;
+  const location = `${finding.path ?? "no path"}${finding.line == null ? "" : `:${finding.line}`}`;
   return [
     "",
-    line(`${finding.id} [${finding.severity}, ${finding.status}] ${location} — ${finding.title}`),
+    escape(`${finding.id} [${finding.severity}, ${finding.status}] ${location} — ${finding.title}`),
     // Fixing a finding that breaks an undocumented rule includes writing the rule down.
-    ...(finding.constraint == null ? [] : [`  Constraint: ${line([finding.constraint.kind, finding.constraint.source].filter(Boolean).join(" "))}`]),
+    ...(finding.constraint == null ? [] : [`  Constraint: ${escape([finding.constraint.kind, finding.constraint.source].filter(Boolean).join(" "))}`]),
     "  Explanation:", block(finding.explanation),
     ...(finding.recommendation ? ["  Recommendation:", block(finding.recommendation)] : []),
   ];
@@ -57,7 +59,7 @@ function renderVerdict(review) {
   const findings = rereview ? openFindings(review) : review.findings;
   return [
     ...(rereview ? ["", "Rereview decisions:", ...review.rereview_decisions.flatMap((entry) =>
-      ["", `${entry.finding_id} ${entry.decision}`, block(entry.rationale)])] : []),
+      ["", escape(`${entry.finding_id} ${entry.decision}`), block(entry.rationale)])] : []),
     "", `${rereview ? "Open findings" : "Findings"}: ${findings.length}`,
     ...findings.flatMap(renderFinding),
     "", `Next action: ${reviewSummary(review).action_required}`,
@@ -68,7 +70,7 @@ function renderExit({ slot, exit }) {
   const { task_id, attempt_root } = slot.reviewer_dispatch;
   return [
     "", `Reviewer ${task_id}${slot.run == null ? "" : ` (${slot.run} run)`} exited, and no verdict was submitted.`,
-    `  Exit receipt: ${json(exit)}`,
+    `  Exit receipt: ${escape(JSON.stringify(exit))}`,
     `  Log: ${path.join(attempt_root, "process.log")}`,
   ];
 }

@@ -73,6 +73,9 @@ Usage: review-wait.mjs <review_id> [--store <path>]
   --store <path>  Override REVIEW_BRIDGE_HOME / the server's default store.
   --help          Show this help.
 
+  Control, text-direction and line-separator characters in ledger text are
+  shown as \uXXXX escapes; get_review returns the exact text.
+
   Read-only: nothing is written, and no lock is taken.
   Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited
   without a verdict; 2: invalid arguments; 1: read failure.
