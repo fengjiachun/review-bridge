@@ -34,9 +34,9 @@ const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
 // Reviewer text is data: no control or text-reordering character reaches the
 // terminal, and indented blocks cannot pass for this command's own lines.
 const clean = (value) => String(value).replace(/(?![\n\t])[\p{Cc}\p{Bidi_Control}]/gu, "");
-const line = (value) => clean(value).replace(/[\n\t]/g, " ");
+const line = (value) => clean(value).replace(/[\n\t\p{Zl}\p{Zp}]/gu, " ");
 const block = (value) => clean(value).trimEnd().replace(/^/gm, "    ");
-const json = (value) => JSON.stringify(value).replace(/[\p{Cc}\p{Bidi_Control}]/gu,
+const json = (value) => JSON.stringify(value).replace(/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu,
   (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 function renderFinding(finding) {

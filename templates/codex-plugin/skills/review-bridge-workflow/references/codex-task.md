@@ -89,8 +89,10 @@ launch between them.
      receipt, holds no verdict from it. The output names the run in a lens
      round, the receipt, and the process log. Read the log, then call
      `launch_local_reviewer` for a replacement with the printed
-     `state_version`, or the summary's if the ledger has moved since, and run
-     the new `wait_command`.
+     `state_version`, and run the new `wait_command`. If the launch is refused
+     for a `state_version` mismatch, the ledger has moved since: run the same
+     `wait_command` again and follow its result instead of retrying with a
+     newer version.
    - Anything else, including the host stopping the command at its own limit,
      says nothing about the reviewer. Run the same command again, or report
      the error if it repeats.
