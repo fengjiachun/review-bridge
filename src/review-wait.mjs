@@ -31,11 +31,13 @@ const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
   without a verdict; 2: invalid arguments; 1: read failure.
 `;
 
-// Reviewer text is data: no control or invisible format character reaches the
+// Reviewer text is data: no control or text-reordering character reaches the
 // terminal, and indented blocks cannot pass for this command's own lines.
-const clean = (value) => String(value).replace(/(?![\n\t])[\p{Cc}\p{Cf}]/gu, "");
-const line = (value) => clean(value).replace(/\s+/g, " ").trim();
-const block = (value) => clean(value).trim().replace(/^/gm, "    ");
+const clean = (value) => String(value).replace(/(?![\n\t])[\p{Cc}\p{Bidi_Control}]/gu, "");
+const line = (value) => clean(value).replace(/[\n\t]/g, " ");
+const block = (value) => clean(value).trimEnd().replace(/^/gm, "    ");
+const json = (value) => JSON.stringify(value).replace(/[\p{Cc}\p{Bidi_Control}]/gu,
+  (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 function renderFinding(finding) {
   const location = finding.path == null ? "no location" : `${finding.path}${finding.line == null ? "" : `:${finding.line}`}`;
@@ -43,7 +45,7 @@ function renderFinding(finding) {
     "",
     line(`${finding.id} [${finding.severity}, ${finding.status}] ${location} — ${finding.title}`),
     // Fixing a finding that breaks an undocumented rule includes writing the rule down.
-    ...(finding.constraint == null ? [] : [`  Constraint: ${line(`${finding.constraint.kind} ${finding.constraint.source ?? ""}`)}`]),
+    ...(finding.constraint == null ? [] : [`  Constraint: ${line([finding.constraint.kind, finding.constraint.source].filter(Boolean).join(" "))}`]),
     "  Explanation:", block(finding.explanation),
     ...(finding.recommendation ? ["  Recommendation:", block(finding.recommendation)] : []),
   ];
@@ -66,7 +68,7 @@ function renderExit({ slot, exit }) {
   const { task_id, attempt_root } = slot.reviewer_dispatch;
   return [
     "", `Reviewer ${task_id}${slot.run == null ? "" : ` (${slot.run} run)`} exited, and no verdict was submitted.`,
-    `  Exit receipt: ${line(JSON.stringify(exit))}`,
+    `  Exit receipt: ${json(exit)}`,
     `  Log: ${path.join(attempt_root, "process.log")}`,
   ];
 }

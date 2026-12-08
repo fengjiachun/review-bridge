@@ -1308,7 +1308,7 @@ try {
     const { waitForExit } = await import(pathToFileURL(path.join(projectRoot, "test", "helpers", "codex-runtime.mjs")));
     assert.equal((await waitForExit(launched.reviewer_dispatch.attempt_root)).code, 0);
     // The fixture reviewer exits without a verdict.
-    const waited = spawnSync(launched.wait_command, { shell: true, encoding: "utf8" });
+    const waited = spawnSync(launched.wait_command, { shell: true, encoding: "utf8", timeout: 30_000 });
     assert.equal(waited.status, 3, waited.stderr);
     const executed = JSON.parse(await fsp.readFile(path.join(temporary, "claude-author-store", "codex-runtime", "executed.json"), "utf8"));
     assert.ok(executed.args.includes('model_reasoning_effort="high"') && !executed.args.includes("--model"));

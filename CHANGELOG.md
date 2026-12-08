@@ -11,7 +11,7 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Added
 
-- (#242) `launch_local_reviewer` returns `wait_command`, a shell line for the
+- `launch_local_reviewer` returns `wait_command`, a shell line for the
   new read-only `server/review-wait.mjs`. Run in the background, it waits
   until the review no longer needs its reviewer and prints the findings, or
   after a rereview the decisions and open findings, and the next action. It

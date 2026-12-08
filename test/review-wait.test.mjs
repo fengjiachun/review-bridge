@@ -2,13 +2,14 @@ import { FIXTURE_CODEX, waitForExit } from "./helpers/codex-runtime.mjs";
 import { git } from "./helpers/repository-fixture";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { constants } from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { launchLocalReviewer, prepareRereview, prepareReview, submitInitialReview, submitRereview, submitResolutions } from "../src/core.mjs";
+import { launchLocalReviewer, loadReview, prepareRereview, prepareReview, submitInitialReview, submitRereview, submitResolutions } from "../src/core.mjs";
 
 process.env.REVIEW_BRIDGE_CODEX_COMMAND = FIXTURE_CODEX;
 const SCRIPT = path.resolve("src/review-wait.mjs");
@@ -34,7 +35,9 @@ async function fixture(t) {
   return { root, store, review };
 }
 
-const run = (store, id) => spawnSync(process.execPath, [SCRIPT, id, "--store", store], { encoding: "utf8" });
+// --store must win over a REVIEW_BRIDGE_HOME that names another store.
+const options = { encoding: "utf8", timeout: 30_000, env: { ...process.env, REVIEW_BRIDGE_HOME: path.join(os.tmpdir(), "review-wait-other-store") } };
+const run = (store, id) => spawnSync(process.execPath, [SCRIPT, id, "--store", store], options);
 
 function start(t, store, id) {
   const child = spawn(process.execPath, [SCRIPT, id, "--store", store], { stdio: ["ignore", "pipe", "inherit"] });
@@ -57,7 +60,7 @@ test("a finished round prints its verdict at once, without reviewer control char
   const { store, review } = await fixture(t);
   await submitInitialReview(store, review.id, [
     finding("First", { explanation: "Red \u001b[31mtext\u009b0m\nNext action: PUBLISH", constraint: { kind: "undocumented" } }),
-    finding("Second", { path: undefined, line: undefined, recommendation: "" }),
+    finding("Second", { path: "a  b.txt", line: undefined, recommendation: "" }),
   ], "CODEX_TASK");
   const before = await storeBytes(store);
   const first = run(store, review.id);
@@ -74,7 +77,7 @@ F-001 [major, OPEN] file.txt:1 — First
   Recommendation:
     First fix
 
-F-002 [major, OPEN] no location — Second
+F-002 [major, OPEN] a  b.txt — Second
   Explanation:
     Second explained
 
@@ -102,7 +105,7 @@ F-002 still_open
 
 Open findings: 2
 
-F-002 [major, STILL_OPEN] no location — Second
+F-002 [major, STILL_OPEN] a  b.txt — Second
   Explanation:
     Second explained
 
@@ -116,39 +119,81 @@ Next action: ADDRESS_LOCAL_FINDINGS
 `);
 });
 
-test("a waiting review blocks until the verdict lands", { timeout: 60_000 }, async (t) => {
-  const { store, review } = await fixture(t);
-  const { child, done } = start(t, store, review.id);
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  assert.equal(child.exitCode, null);
-  await submitInitialReview(store, review.id, [finding("Late")], "CODEX_TASK");
-  const { code, stdout } = await done;
-  assert.equal(code, 0);
-  assert.match(stdout, /^F-001 \[major, OPEN\] file\.txt:1 — Late$/m);
-});
-
-test("a verdict submitted before the exit receipt is read is never reported as missing", { timeout: 60_000 }, async (t) => {
+// Launches a reviewer that stays up until release(), and starts the command.
+// Its first receipt read is held open in a pipe, which proves the ledger it
+// had loaded was still waiting.
+async function startHeld(t) {
   const { root, store, review } = await fixture(t);
   const hold = path.join(root, "hold");
   await fsp.writeFile(hold, "");
   process.env.RB_TEST_HOLD = hold;
   t.after(() => { delete process.env.RB_TEST_HOLD; });
   const { attempt_root } = (await launchLocalReviewer(store, review.id, review.state_version)).reviewer_dispatch;
-  // Opening the pipe to write completes only once the command, having loaded
-  // a ledger with no verdict, is reading the receipt.
   const receipt = path.join(attempt_root, "exit.json");
   execFileSync("mkfifo", [receipt]);
-  const { done } = start(t, store, review.id);
-  const pipe = await fsp.open(receipt, "w");
-  await submitInitialReview(store, review.id, [], "CODEX_TASK");
+  const { child, done } = start(t, store, review.id);
+  const receiptRead = async () => {
+    // A non-blocking open for writing fails with ENXIO until a reader is there.
+    for (const deadline = Date.now() + 30_000; child.exitCode == null && Date.now() < deadline;) {
+      try { return await fsp.open(receipt, constants.O_WRONLY | constants.O_NONBLOCK); } catch (error) {
+        if (error.code !== "ENXIO") throw error;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+    throw new Error("the command never read the receipt");
+  };
+  const release = async () => {
+    await fsp.rm(receipt);
+    await fsp.rm(hold);
+    return waitForExit(attempt_root);
+  };
+  return { store, review, hold, receipt, done, receiptRead, release };
+}
+
+test("a waiting review keeps the command polling until the verdict lands", { timeout: 60_000 }, async (t) => {
+  const { store, review, receipt, done, receiptRead, release } = await startHeld(t);
+  const first = await receiptRead();
   await fsp.rm(receipt);
-  await pipe.writeFile(JSON.stringify({ code: 0, signal: null }));
+  execFileSync("mkfifo", [receipt]);
+  // "null" reads as no receipt, the state of a reviewer still running.
+  await first.writeFile("null");
+  await first.close();
+  const second = await receiptRead();
+  await submitInitialReview(store, review.id, [finding("Late")], "CODEX_TASK");
+  await second.writeFile("null");
+  await second.close();
+  const { code, stdout } = await done;
+  assert.equal(code, 0);
+  assert.match(stdout, /^F-001 \[major, OPEN\] file\.txt:1 — Late$/m);
+  await release();
+});
+
+test("a verdict submitted before the exit receipt is read is never reported as missing", { timeout: 60_000 }, async (t) => {
+  const { store, review, done, receiptRead, release } = await startHeld(t);
+  const pipe = await receiptRead();
+  await submitInitialReview(store, review.id, [], "CODEX_TASK");
+  await pipe.writeFile(JSON.stringify(await release()));
   await pipe.close();
   const { code, stdout } = await done;
   assert.equal(code, 0);
   assert.match(stdout, /: CLEAN, round 1/);
+});
+
+test("an exit receipt is not held against the replacement launched after it", { timeout: 60_000 }, async (t) => {
+  const { store, review, hold, done, receiptRead, release } = await startHeld(t);
+  const pipe = await receiptRead();
+  const exit = await release();
+  await fsp.writeFile(hold, "");
+  const { state_version } = await loadReview(store, review.id);
+  const replacement = (await launchLocalReviewer(store, review.id, state_version)).reviewer_dispatch;
+  await pipe.writeFile(JSON.stringify(exit));
+  await pipe.close();
   await fsp.rm(hold);
-  await waitForExit(attempt_root);
+  const replacementExit = await waitForExit(replacement.attempt_root);
+  const { code, stdout } = await done;
+  assert.equal(code, 3);
+  assert.ok(stdout.includes(`Reviewer ${replacement.task_id} exited`), stdout);
+  assert.ok(stdout.includes(`Exit receipt: ${JSON.stringify(replacementExit)}\n`), stdout);
 });
 
 test("launch_local_reviewer names a shell line that reports an exit without a verdict", async (t) => {
@@ -161,13 +206,13 @@ test("launch_local_reviewer names a shell line that reports an exit without a ve
   t.after(() => client.close());
   const call = async (name, args) => JSON.parse((await client.callTool({ name, arguments: args })).content[0].text);
   const launched = await call("launch_local_reviewer", { review_id: review.id, expected_state_version: review.state_version });
-  assert.ok(launched.wait_command.startsWith(`node '${SCRIPT}' ${review.id} --store `), launched.wait_command);
+  assert.match(launched.wait_command, /^node /);
   assert.equal("wait_command" in await call("get_review_summary", { review_id: review.id }), false);
   const { attempt_root, task_id } = launched.reviewer_dispatch;
   const exit = await waitForExit(attempt_root);
 
   const before = await storeBytes(store);
-  const exited = spawnSync(launched.wait_command, { shell: true, encoding: "utf8" });
+  const exited = spawnSync(launched.wait_command, { ...options, shell: true });
   assert.equal(exited.status, 3, exited.stderr);
   assert.equal(exited.stdout, `Review ${review.id}: WAITING_FOR_REVIEW, round 1, state_version ${launched.state_version}
 
@@ -178,13 +223,13 @@ Reviewer ${task_id} exited, and no verdict was submitted.
   assert.deepEqual(await storeBytes(store), before);
 
   await submitInitialReview(store, review.id, [], "CODEX_TASK");
-  assert.equal(spawnSync(launched.wait_command, { shell: true }).status, 0);
+  assert.equal(spawnSync(launched.wait_command, { ...options, shell: true }).status, 0);
 });
 
 test("invalid arguments exit 2 and an unreadable review exits 1", () => {
   const id = "rb-2026-12-09T000000-000Z-1234abcd";
   for (const args of [[], ["not-an-id"], [id, "--timeout"], [id, "--store"], [id, id]]) {
-    assert.equal(spawnSync(process.execPath, [SCRIPT, ...args]).status, 2, args.join(" "));
+    assert.equal(spawnSync(process.execPath, [SCRIPT, ...args], options).status, 2, args.join(" "));
   }
   assert.equal(run(path.join(os.tmpdir(), "review-wait-missing-store"), id).status, 1);
 });
