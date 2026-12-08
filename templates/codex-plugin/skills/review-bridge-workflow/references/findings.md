@@ -10,8 +10,8 @@ limit, or human arbitration.
 1. When `wait_command` has just printed the round's verdict, work from that
    output. Otherwise call `get_review_summary` first, and if it reports
    `REVIEW_SUBMITTED`, call `get_review` once to load the full findings and
-   evidence. Present every finding from the ledger's `findings` with its ID,
-   severity, one-line summary, and location.
+   evidence. Present every finding from the ledger's `findings` with its
+   ID, severity, one-line summary, and location.
 2. Address every open finding. For each finding choose exactly one:
    - `fixed`: every location and every clause the finding names is done at the
      new head, including any test or documentation it asks for. Check the
