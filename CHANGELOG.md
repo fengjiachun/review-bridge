@@ -7,6 +7,16 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Unreleased
+
+### Fixed
+
+- (#243) Move `cross-spawn` to 7.1.2, clearing the production advisories
+  GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, and GHSA-w3gc-668g-rf8f so the
+  CI audit passes again. All three are command or argument injection and
+  affect Windows only. The package arrives through
+  `@modelcontextprotocol/sdk`.
+
 ## 0.28.0 - 2026-11-27
 
 ### Added
