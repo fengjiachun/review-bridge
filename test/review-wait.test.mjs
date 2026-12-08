@@ -232,7 +232,7 @@ test("launch_local_reviewer names a shell line that reports an exit without a ve
 
 Reviewer ${task_id} exited, and no verdict was submitted.
   Exit receipt: ${JSON.stringify(exit)}
-  Log: ${path.join(attempt_root, "process.log").replace("\n", "\\u000a")}
+  Log: ${path.join(attempt_root, "process.log").replaceAll("\n", "\\u000a")}
 `);
   assert.deepEqual(await storeBytes(store), before);
 

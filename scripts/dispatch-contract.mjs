@@ -141,6 +141,10 @@ export const CODEX_TASK_DISPATCH_CONTRACT = {
       /Run the returned `wait_command` in the background, exactly as given, and continue when it exits/,
     ],
     [
+      "a finished wait presents the rereview decisions before a CLEAN review goes to Finish",
+      /Present any printed rereview decisions, then follow the printed status and next action: Finish for `CLEAN`/,
+    ],
+    [
       "the wait command's exit 3 is what permits a replacement",
       /Exit 3: a reviewer process exited and the ledger, read after its exit receipt, holds no verdict from it/,
     ],

@@ -27,8 +27,8 @@ const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
   --help          Show this help.
 
   Control, text-direction and line-separator characters in ledger text are
-  shown as \\uXXXX escapes, except that multi-line text keeps its newlines and
-  tabs; get_review returns the exact text.
+  shown as \\uXXXX escapes, except that explanations, recommendations and
+  decision rationales keep newlines and tabs; get_review returns the exact text.
 
   Read-only: nothing is written, and no lock is taken.
   Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited
