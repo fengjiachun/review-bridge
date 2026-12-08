@@ -27,7 +27,8 @@ const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
   --help          Show this help.
 
   Control, text-direction and line-separator characters in ledger text are
-  shown as \\uXXXX escapes; get_review returns the exact text.
+  shown as \\uXXXX escapes, except that multi-line text keeps its newlines and
+  tabs; get_review returns the exact text.
 
   Read-only: nothing is written, and no lock is taken.
   Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited
@@ -71,7 +72,7 @@ function renderExit({ slot, exit }) {
   return [
     "", `Reviewer ${task_id}${slot.run == null ? "" : ` (${slot.run} run)`} exited, and no verdict was submitted.`,
     `  Exit receipt: ${escape(JSON.stringify(exit))}`,
-    `  Log: ${path.join(attempt_root, "process.log")}`,
+    `  Log: ${escape(path.join(attempt_root, "process.log"))}`,
   ];
 }
 

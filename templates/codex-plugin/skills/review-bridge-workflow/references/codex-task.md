@@ -81,9 +81,10 @@ launch between them.
    does not block step 3 — background it or use a separate terminal.
 3. Run the returned `wait_command` in the background, exactly as given, and
    continue when it exits:
-   - Exit 0: the review is no longer waiting for its reviewer. Follow the
-     printed status and next action: Finish for `CLEAN`, Handle findings for a
-     verdict with findings. Handle findings owns narrating every finding from
+   - Exit 0: the review is no longer waiting for its reviewer. Present
+     any printed rereview decisions, then follow the printed status and next
+     action: Finish for `CLEAN`, Handle findings for a verdict with findings.
+     Handle findings owns narrating every finding from
      the ledger and, after `submit_resolutions`, every persisted disposition.
    - Exit 3: a reviewer process exited and the ledger, read after its exit
      receipt, holds no verdict from it. The output names the run in a lens

@@ -82,10 +82,11 @@ limit, or human arbitration.
    transition.
    Treat `timed_out` as an expected in-progress result and
    continue with the same `state_version` as described in
-   [Prepare](prepare.md), and when rereview completes, call `get_review` again. Present every
-   per-finding decision and any new finding from the ledger's
+   [Prepare](prepare.md); after such a wait, when rereview completes, call
+   `get_review` again. Present every per-finding decision and any new finding from the ledger's
    `rereview_decisions` and `findings`. If it reaches
-   `HUMAN_REQUIRED`, state the concrete escalation reason from the full ledger.
+   `HUMAN_REQUIRED`, state the concrete escalation reason from the full ledger
+   (`get_review`).
    If it reaches `CONTINUABLE_FINDINGS` or `HUMAN_REQUIRED` and
    `get_review_summary` reports `FINALIZE_LOCAL_GATE`, only `minor` or `nit`
    findings are open: follow [Finish](finish.md). Otherwise, if it reaches

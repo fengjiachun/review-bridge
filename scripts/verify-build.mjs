@@ -549,7 +549,7 @@ assert.ok(
 );
 assert.match(
   workflowSkill,
-  /when rereview\s+completes, call `get_review` again/,
+  /after such a wait, when rereview completes, call\s+`get_review` again/,
 );
 assert.match(workflowSkill, /persisted disposition from its\s+`resolutions`/);
 assert.match(
