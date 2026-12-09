@@ -30,6 +30,7 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Internal
 
+- (#245) Release 0.29.0.
 - (#244) Move the development dependency `node-forge` from 1.4.3 to 1.4.4,
   clearing its open security alert. It arrives only through
   `@anthropic-ai/mcpb`, which the build uses to validate and pack the Claude
