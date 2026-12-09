@@ -7,7 +7,7 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Unreleased
+## 0.29.0 - 2026-12-09
 
 ### Added
 
@@ -27,6 +27,14 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
   CI audit passes again. All three are command or argument injection and
   affect Windows only. The package arrives through
   `@modelcontextprotocol/sdk`.
+
+### Internal
+
+- (#245) Release 0.29.0.
+- (#244) Move the development dependency `node-forge` from 1.4.3 to 1.4.4,
+  clearing its open security alert. It arrives only through
+  `@anthropic-ai/mcpb`, which the build uses to validate and pack the Claude
+  extension; it is not part of any packaged runtime.
 
 ## 0.28.0 - 2026-11-27
 
