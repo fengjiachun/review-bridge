@@ -128,8 +128,9 @@ After a verdict, load [Handle findings](findings.md) for findings or
     compatibility surface, or a proof that fails to verify. For `FULL`, it
     reads `patch.diff` through `current_snapshot.patch_index` and reports which
     sections it skipped.
-11. Use `wait_for_review_state` with the recorded `state_version` to observe the
-   transition without repeatedly loading the full ledger. It waits 25 seconds
+11. After `launch_local_reviewer`, wait as [CODEX_TASK](codex-task.md) step 3
+   says. Otherwise use `wait_for_review_state` with the recorded
+   `state_version` to observe the transition without repeatedly loading the full ledger. It waits 25 seconds
    by default and accepts at most 30 seconds. A `timed_out` result is expected
    while a human-paced review remains in progress; call it again with the same
    `state_version` until `changed` is true, or report the returned summary and

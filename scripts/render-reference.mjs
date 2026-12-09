@@ -3,6 +3,7 @@
 // registers, and the error codes src/ raises. test/render-reference.test.mjs
 // fails when the committed page and a fresh rendering differ.
 
+import { execFileSync } from "node:child_process";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -165,6 +166,15 @@ export async function renderReference() {
     );
   }
   lines.push(
+    "## Review wait command",
+    "",
+    "The result of `launch_local_reviewer` adds `wait_command`: the shell line that runs the packaged",
+    "`server/review-wait.mjs` for the launched review and the server's store. Its `--help`:",
+    "",
+    "```text",
+    execFileSync(process.execPath, [path.join(srcRoot, "review-wait.mjs"), "--help"], { encoding: "utf8" }).trimEnd(),
+    "```",
+    "",
     "## Error codes",
     "",
     "A failed tool call returns one of these in its `code` field.",

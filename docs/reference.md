@@ -49,6 +49,39 @@ The server started with `--role reviewer`. The summary is the first sentence of 
 | `submit_rereview` | Decide every prior finding and report any new findings. | `review_id`, `decisions`, `new_findings` |
 | `submit_review` | Submit structured initial findings and optional reconstructed_intent: what the code appears to do, distinguishing clear behavior from inference. | `review_id`, `findings` |
 
+## Review wait command
+
+The result of `launch_local_reviewer` adds `wait_command`: the shell line that runs the packaged
+`server/review-wait.mjs` for the launched review and the server's store. Its `--help`:
+
+```text
+Usage: review-wait.mjs <review_id> [--store <path>]
+
+  Wait until a review no longer waits for its reviewer, then print the
+  verdict: every finding after a first round; after a rereview, its decisions
+  and the findings still open. Returns at once when the review is not waiting.
+
+  The wait also ends when a reviewer process that launch_local_reviewer
+  started for the current round has exited without submitting a verdict; in a
+  lens round, when any one run has.
+
+  There is no timeout. A round with no launched reviewer, or a launch that
+  never writes an exit receipt, keeps the command waiting until a verdict
+  lands or the host stops it. A stopped command proves nothing about the
+  reviewer; run it again.
+
+  --store <path>  Override REVIEW_BRIDGE_HOME / the server's default store.
+  --help          Show this help.
+
+  Control, text-direction and line-separator characters in ledger text are
+  shown as \uXXXX escapes, except that explanations, recommendations and
+  decision rationales keep newlines and tabs; get_review returns the exact text.
+
+  Read-only: nothing is written, and no lock is taken.
+  Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited
+  without a verdict; 2: invalid arguments; 1: read failure.
+```
+
 ## Error codes
 
 A failed tool call returns one of these in its `code` field.

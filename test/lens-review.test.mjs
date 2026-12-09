@@ -1,7 +1,8 @@
 import { FIXTURE_CODEX, waitForExit } from "./helpers/codex-runtime.mjs";
+import { answer, heldRead, start } from "./helpers/review-wait.mjs";
 import { git } from "./helpers/repository-fixture";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -132,6 +133,30 @@ test("only a run that exited without submitting is relaunched", async (t) => {
   await fsp.rm(`${hold}-tests`);
   await waitForExit(tests.attempt_root);
   assert.equal((await waitForExit(relaunched.rounds[0].runs[2].reviewer_dispatch.attempt_root)).code, 0);
+});
+
+test("the wait command reports only a run that exited without submitting", { timeout: 60_000 }, async (t) => {
+  const context = await fixture(t);
+  const hold = path.join(context.root, "hold");
+  for (const run of ["general", "design"]) await fsp.writeFile(`${hold}-${run}`, "");
+  process.env.RB_TEST_HOLD = hold;
+  t.after(() => { delete process.env.RB_TEST_HOLD; });
+  const review = await prepare(context);
+  const launched = await context.core.launchLocalReviewer(context.store, review.id, review.state_version);
+  const [general, tests] = launched.rounds[0].runs.map((entry) => entry.reviewer_dispatch);
+  await waitForExit(tests.attempt_root);
+  const receipt = path.join(general.attempt_root, "exit.json");
+  execFileSync("mkfifo", [receipt]);
+  const { child, done } = start(t, context.store, review.id);
+  // The general run submits and exits while the command reads its receipt.
+  const pipe = await heldRead(child, receipt);
+  await submitRun(context, review.id, "general", []);
+  await fsp.rm(receipt);
+  await fsp.rm(`${hold}-general`);
+  await answer(pipe, JSON.stringify(await waitForExit(general.attempt_root)));
+  const { code, stdout } = await done;
+  assert.equal(code, 3);
+  assert.deepEqual(stdout.match(/^Reviewer .*$/gm), [`Reviewer ${tests.task_id} (tests run) exited, and no verdict was submitted.`]);
 });
 
 test("run submissions stay out of the review until the third closes the round", async (t) => {

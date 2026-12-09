@@ -9,6 +9,17 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+### Added
+
+- (#242) `launch_local_reviewer` returns `wait_command`, a shell line for the
+  new read-only `server/review-wait.mjs`. Run in the background, it waits
+  until the review no longer needs its reviewer and prints the findings, or
+  after a rereview the decisions and open findings, and the next action. It
+  exits 3 when a launched reviewer exited without submitting a verdict. The
+  workflow skill uses it after every `CODEX_TASK` launch;
+  `wait_for_review_state` stays for hosts without a shell and human-paced
+  reviewers.
+
 ### Fixed
 
 - (#243) Move `cross-spawn` to 7.1.2, clearing the production advisories
