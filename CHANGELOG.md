@@ -7,6 +7,14 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Unreleased
+
+### Internal
+
+- (#246) A lens-review test now waits for the reviewer run it holds to exit
+  before the fixture removes the store. Removing the store used to release
+  that run, and its exit receipt could fail the cleanup with `ENOTEMPTY`.
+
 ## 0.29.0 - 2026-12-09
 
 ### Added

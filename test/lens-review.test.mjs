@@ -143,7 +143,7 @@ test("the wait command reports only a run that exited without submitting", { tim
   t.after(() => { delete process.env.RB_TEST_HOLD; });
   const review = await prepare(context);
   const launched = await context.core.launchLocalReviewer(context.store, review.id, review.state_version);
-  const [general, tests] = launched.rounds[0].runs.map((entry) => entry.reviewer_dispatch);
+  const [general, tests, design] = launched.rounds[0].runs.map((entry) => entry.reviewer_dispatch);
   await waitForExit(tests.attempt_root);
   const receipt = path.join(general.attempt_root, "exit.json");
   execFileSync("mkfifo", [receipt]);
@@ -157,6 +157,9 @@ test("the wait command reports only a run that exited without submitting", { tim
   const { code, stdout } = await done;
   assert.equal(code, 3);
   assert.deepEqual(stdout.match(/^Reviewer .*$/gm), [`Reviewer ${tests.task_id} (tests run) exited, and no verdict was submitted.`]);
+  // The fixture's cleanup removes the store, so the held run must exit first.
+  await fsp.rm(`${hold}-design`);
+  await waitForExit(design.attempt_root);
 });
 
 test("run submissions stay out of the review until the third closes the round", async (t) => {
