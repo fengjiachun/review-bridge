@@ -200,8 +200,8 @@ relaunches.
   disagreement across verdicts, so each arm's share of the 50 is proportional
   to its share of the set's verdicts, and the draw within an arm is random.
   If more than 10 are wrong, the result is inconclusive and nothing is
-  pruned. A set with fewer than 50 verdicts is checked in full, with more
-  than 20% wrong making the result inconclusive.
+  pruned. A set with fewer than 50 verdicts cannot complete the audit, and
+  its result is inconclusive too.
 - **Human comments.** The judge does not see them while it grades, nor the
   maintainer while auditing. Only after a set's verdicts, its audit result,
   and its V and N are frozen are its human review threads, on the snapshots
