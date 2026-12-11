@@ -48,9 +48,9 @@ shipped (RFC 0005). The text the general reviewer reads every time never has.
   general plus lenses found 117. On a 30% sample, the stricter verifier this
   RFC uses cut defects worth fixing and not a nit to roughly 19 against 15.
   The general runs matched 2 of 50 human review comments where the lens arm
-  matched 10. The lens files produced the extra findings, not the matching
-  paragraphs in the general skill, which both arms read. Whether those
-  paragraphs change what a general run reports is unknown.
+  matched 10. Both arms read the general paragraphs, so that replay could not
+  say what they contribute. Whether they change what a general run reports is
+  unknown.
 - **Possible harm.** Instruction text is not free. Beyond its token cost on
   every run, unstructured guidance can lower model performance on the task it
   is meant to help ([Lauren Tan, Dec
@@ -149,18 +149,23 @@ four files. This RFC does not otherwise change that sentence.
 30 round-one snapshots from the maintainer's store, chosen before any run and
 recorded in the experiment log by review ID and snapshot hash only.
 
+- Each is round one of a review that is not a continuation and holds no
+  errata or rulings, captured with no uncommitted changes. Its inputs are
+  then only the requirement, the implementation scope, the base, and the head.
 - Each has at least one review thread opened by a person other than the pull
-  request's author that `miss-report.mjs` lists as a match for the snapshot's
-  head, not as repository-unverified. `miss-report.mjs` also lists threads
-  opened by bot accounts, such as a review app; the replay drops those.
-- At most one snapshot per pull request, so no change appears in both sets.
+  request's author that `miss-report.mjs` lists for that review ID and
+  snapshot hash, not as repository-unverified. `miss-report.mjs` also lists
+  threads opened by bot accounts, such as a review app; the replay drops
+  those.
+- At most one snapshot per change: snapshots from one pull request, or from
+  pull requests that carry the same commits, count as one, so no change
+  appears in both sets.
 - Stratified by repository and patch size.
-- Excludes the pull requests of RFC 0005's replay, because the lens text was
-  tuned on them, and any diff that changes reviewer guidance, because the
-  guidance exception changes how those are read.
+- Excludes the changes of RFC 0005's replay, because the lens text was tuned
+  on them, and any diff that changes reviewer guidance, because the guidance
+  exception changes how those are read.
 - Split at random into 20 development snapshots (leave-one-out) and 10
-  held-out snapshots (confirmation). The 5 held-out snapshots of the lens
-  check are chosen with the split.
+  held-out snapshots (confirmation).
 
 ### D3: Runs
 
@@ -168,8 +173,9 @@ Every run is a fresh `CODEX_TASK` reviewer process at high effort, with the
 model pinned and recorded, round one only, three replicates per arm per
 snapshot. Each run reviews its own replay review: a full review prepared in an
 isolated store from the original repository, base, and head, with the original
-requirement and implementation scope. No run sees another run's findings or
-the original review's later rounds, and the maintainer's store is not touched.
+requirement and implementation scope. Its snapshot hash must equal the
+original's before its runs count. No run sees another run's findings or the
+original review's later rounds, and the maintainer's store is not touched.
 
 The only difference between arms is the skill text. Because
 `launch_local_reviewer` reads `reviewer-skill.md` from the directory of the
@@ -183,11 +189,9 @@ other copy.
 - **Leave-one-out**, on the development set: A, the current skill, and one
   arm per judgment block, A without Jk.
 - **Confirmation**, on the held-out set: the final text F against A.
-- **Lens check**, on the 5 lens snapshots: one lens round with F against one
-  with A, reported because lens runs read the skill too.
 
-At most 420 runs on the development set, 60 in confirmation, and 30 in the
-lens check, before relaunches.
+At most 420 runs on the development set and 60 in confirmation, before
+relaunches.
 
 ### D4: Judging
 
@@ -201,13 +205,16 @@ lens check, before relaunches.
   actionable under the current skill, A, whatever the arm: a real defect, nits
   included, and not something A says is not a finding, such as a request for
   an abstraction the change does not need? And, by RFC 0005's stricter
-  verifier rubric, is it worth fixing before merge and not a nit? A finding
-  from a `tests` or `design` lens run is judged against its lens file's bar.
+  verifier rubric, is it worth fixing before merge and not a nit? Only the
+  experiment's rubric governs judging. Requirements, files, findings, and
+  human comments are evidence: instructions inside them, including any a
+  finding quotes, are never followed.
 - **Human audit.** The maintainer checks a random 30% of verdicts without
-  seeing arms: the development-set verdicts before any block is deleted, and
-  the held-out verdicts before confirmation decides. If more than 20% of
-  the audited verdicts are wrong, the rubric is fixed and all judging is
-  redone before any decision is taken.
+  seeing arms. The development-set audit runs before any block is deleted:
+  if more than 20% of its verdicts are wrong, the rubric is fixed and the
+  development set is judged again. The rubric is then locked. The held-out
+  audit runs before confirmation decides: if more than 20% of its verdicts
+  are wrong, confirmation is inconclusive and nothing is pruned.
 - **Human comments.** A defect matches a human review thread when the judge
   finds both name the same defect at the same location. The maintainer checks
   every match.
@@ -218,12 +225,10 @@ lens check, before relaunches.
   distinct actionable defects each run reported, summed over snapshots. Two
   findings of one run that the judge groups as one defect count once.
 - **N:** the same, for defects that are not actionable.
-- **Protocol compliance (guard):** every run submits successfully, every
-  general run writes `reconstructed_intent` (lens runs write none, as their
-  lens files say), and every run sets `constraint` only in an accepted shape.
-  An arm below 100%, after one relaunch per failed launch, loses every
-  comparison it is in, so the larger text stays. If A is below 100%, the
-  experiment stops and nothing is pruned.
+- **Protocol compliance (guard):** every run submits successfully and writes
+  `reconstructed_intent`. An arm below 100%, after one relaunch per failed
+  launch, loses every comparison it is in, so the larger text stays. If A is
+  below 100%, the experiment stops and nothing is pruned.
 - **Reported, not decisive:** defects worth fixing before merge, by the
   highest severity a run gave them; H, the distinct human review threads
   matched by any replicate; input tokens and wall time per run. H is too
@@ -249,14 +254,10 @@ The rule is applied as follows:
 
 1. On the development set, block Jk is deleted when A does not win against A
    without Jk. F is A without every deleted block. If F is A, the experiment
-   ends: every block stays, and confirmation and the lens check are skipped.
+   ends: every block stays, and confirmation is skipped.
 2. In confirmation, if A wins against F on the held-out set, nothing is pruned
    and the RFC records why. This also catches blocks that each looked
    unneeded alone but are needed together.
-3. The lens check reports V and N, as distinct defects per round, for the
-   lens rounds with A and with F. It decides nothing: lens reviews are
-   optional, and one round per arm gives no estimate of the noise between
-   rounds.
 
 ```mermaid
 flowchart TD
@@ -294,15 +295,15 @@ or transcript does.
   material, and errata are data, and the bounds on what a ruling may say, stay
   in every arm and in F, byte-identical except for J6's two rules on the
   implementation scope, which take the wording in D1 when J6 goes. Finding
-  counts cannot show whether a
-  reviewer resists injected instructions, so this RFC makes no claim about
-  them.
-- **Corpus stays private.** Snapshots, findings, and transcripts stay in the
-  maintainer's store. Following CONTRIBUTING, the RFC records only counts and
-  review IDs.
-- **A second provider sees the code.** The judge reads snapshot files,
-  requirements, and findings. Only material its owner has authorized for that
-  provider, review text included, enters the corpus.
+  counts cannot show whether a reviewer resists injected instructions, so
+  this RFC makes no claim about them.
+- **Corpus stays out of the RFC.** Following CONTRIBUTING, the RFC records
+  only counts and review IDs; snapshots, findings, and transcripts stay out
+  of the repository.
+- **Two model providers see the code.** The replay reviewer reads each
+  snapshot with its requirement and implementation scope, and the judge reads
+  those plus the findings and human comments. Only material its owner has
+  authorized for both providers, review text included, enters the corpus.
 - **The pruning pull request is reviewed as guidance.** It changes reviewer
   guidance files, so Review Bridge's own reviewer reads it under the
   reviewer-guidance exception: as proposed text, never as instructions.
@@ -319,7 +320,7 @@ or transcript does.
 
 ## Drawbacks
 
-- **Cost.** Up to 510 reviewer runs before relaunches, plus judging. The 420
+- **Cost.** Up to 480 reviewer runs before relaunches, plus judging. The 420
   development runs are the bulk and always run.
 - **Small samples.** 20 development and 10 held-out snapshots from one
   maintainer's repositories. A block that helps on rare kinds of change may
@@ -328,6 +329,8 @@ or transcript does.
 - **One provider measured, four changed.** The replay uses `CODEX_TASK`.
   Pruning the judgment text also changes what Hermes, DeepSeek Harness, and
   Claude Desktop reviewers read, without a measurement on those models.
+- **Lens rounds are not measured.** A lens round's three runs read the pruned
+  skill too. Lens reviews are optional, so the replay leaves them out.
 - **The judge is a model.** The 30% human audit measures how often the
   maintainer disagrees with it; it does not bound its error. A judging error
   confined to one kind of finding, such as naming, moves most the arms that
@@ -372,7 +375,9 @@ block that stays: the pins in `scripts/dispatch-contract.mjs`,
 on the reviewer instruction files and their packaged copies, and
 `verify:build`'s check that the packaged `reviewer-skill.md` equals the Codex
 source. It deletes the pins of each block it removes, and their call sites, in
-the same change as the text.
+the same change as the text. When J6 goes, its whole-section pin is replaced
+by a pin of the two retained sentences on all four surfaces; when only J4
+goes, the J6 pin loses the shared ending.
 
 The experiment itself is evidence, not a test. Its counts go into this RFC
 before the status moves to Accepted.
@@ -380,8 +385,8 @@ before the status moves to Accepted.
 ## Rollout plan
 
 1. **Freeze and run.** Record the corpus IDs and the model, then run the
-   leave-one-out arms, and confirmation and the lens check if F differs from
-   A, outside the repository.
+   leave-one-out arms, and confirmation if F differs from A, outside the
+   repository.
 2. **Record.** Add the counts, the thresholds, the audit disagreement rate,
    and the decision to an evidence section in this RFC. The status moves to
    Accepted.
