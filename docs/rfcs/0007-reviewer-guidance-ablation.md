@@ -150,9 +150,9 @@ four files. This RFC does not otherwise change that sentence.
 recorded in the experiment log by review ID and snapshot hash only.
 
 - Each has at least one review thread opened by a person other than the pull
-  request's author against the snapshot's head, as `miss-report.mjs` pairs
-  them. `miss-report.mjs` also lists threads opened by bot accounts, such as a
-  review app; the replay drops those.
+  request's author that `miss-report.mjs` lists as a match for the snapshot's
+  head, not as repository-unverified. `miss-report.mjs` also lists threads
+  opened by bot accounts, such as a review app; the replay drops those.
 - At most one snapshot per pull request, so no change appears in both sets.
 - Stratified by repository and patch size.
 - Excludes the pull requests of RFC 0005's replay, because the lens text was
