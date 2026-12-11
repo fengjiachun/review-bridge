@@ -11,6 +11,8 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Internal
 
+- (#248) RFC 0007's human audit checks 50 verdicts per set instead of 30%,
+  and corpus snapshots no longer need a human review thread.
 - (#247) Draft RFC 0007 proposes a blinded ablation replay of the reviewer
   skill's judgment guidance, with a prune rule frozen before the first run.
   A block the rule does not keep is deleted from all four reviewer
