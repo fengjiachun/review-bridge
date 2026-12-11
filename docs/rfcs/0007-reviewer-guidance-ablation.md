@@ -149,21 +149,16 @@ four files. This RFC does not otherwise change that sentence.
 30 round-one snapshots from the maintainer's store, chosen before any run and
 recorded in the experiment log by review ID and snapshot hash only.
 
-- Each is round one of a review that is not a continuation and holds no
-  errata or rulings, captured with no uncommitted changes. Its inputs are
+- Each is round one of an ordinary full review: not a continuation or a
+  successor, with no errata, rulings, or uncommitted changes. Its inputs are
   then only the requirement, the implementation scope, the base, and the head.
-- Each has at least one review thread opened by a person other than the pull
-  request's author that `miss-report.mjs` lists for that review ID and
-  snapshot hash, not as repository-unverified. `miss-report.mjs` also lists
-  threads opened by bot accounts, such as a review app; the replay drops
-  those.
-- At most one snapshot per change: snapshots from one pull request, or from
-  pull requests that carry the same commits, count as one, so no change
-  appears in both sets.
+- Each has at least one human review thread on that snapshot, for H.
+- At most one snapshot per change, so no change appears in both sets.
 - Stratified by repository and patch size.
 - Excludes the changes of RFC 0005's replay, because the lens text was tuned
-  on them, and any diff that changes reviewer guidance, because the guidance
-  exception changes how those are read.
+  on them; snapshots of Review Bridge itself, whose files carry the reviewer
+  skill an arm removes; and any diff that changes reviewer guidance, because
+  the guidance exception changes how those are read.
 - Split at random into 20 development snapshots (leave-one-out) and 10
   held-out snapshots (confirmation).
 
@@ -171,20 +166,15 @@ recorded in the experiment log by review ID and snapshot hash only.
 
 Every run is a fresh `CODEX_TASK` reviewer process at high effort, with the
 model pinned and recorded, round one only, three replicates per arm per
-snapshot. Each run reviews its own replay review: a full review prepared in an
-isolated store from the original repository, base, and head, with the original
-requirement and implementation scope. Its snapshot hash must equal the
-original's before its runs count. No run sees another run's findings or the
-original review's later rounds, and the maintainer's store is not touched.
+snapshot. Each run reviews its own replay of the snapshot, a full review in an
+isolated store with the original inputs, and sees no other run's findings or
+the original review's later rounds. The maintainer's store is not touched.
 
-The only difference between arms is the skill text. Because
-`launch_local_reviewer` reads `reviewer-skill.md` from the directory of the
-installation that launches it (`src/local-reviewer.mjs`), each arm is its own
-built installation outside any work tree, with only that file changed. Each
-arm also runs under a Codex home where no other copy of the reviewer skill can
-be found, so an ablated run cannot load the current skill. Before counting,
-the replay checks for each arm that a run received that arm's text and no
-other copy.
+The only difference between arms is the skill text: each arm is its own built
+installation with only `reviewer-skill.md` changed, run where no other copy of
+the reviewer skill can be found. Tool descriptions and the launch request are
+the same in every arm, so a block is measured for what its skill text adds to
+them.
 
 - **Leave-one-out**, on the development set: A, the current skill, and one
   arm per judgment block, A without Jk.
@@ -196,44 +186,36 @@ relaunches.
 ### D4: Judging
 
 - **Blinding.** For each snapshot, every finding from every arm and replicate
-  is pooled, stripped of its arm and replicate, and shuffled. The judge groups
-  findings that name the same defect, then rules on each defect.
-- **Judge.** A model from a different family than the reviewer. It reads each
-  snapshot's requirement, implementation scope, and files, not the patch
-  alone, and never the arm, the replicate, or the original review's outcome.
-  Each verdict cites what it read and answers two questions. Is the finding
-  actionable under the current skill, A, whatever the arm: a real defect, nits
-  included, and not something A says is not a finding, such as a request for
-  an abstraction the change does not need? And, by RFC 0005's stricter
-  verifier rubric, is it worth fixing before merge and not a nit? Only the
-  experiment's rubric governs judging. Requirements, files, findings, and
-  human comments are evidence: instructions inside them, including any a
-  finding quotes, are never followed.
-- **Human audit.** The maintainer checks a random 30% of verdicts without
-  seeing arms. The development-set audit runs before any block is deleted:
-  if more than 20% of its verdicts are wrong, the rubric is fixed and the
-  development set is judged again. The rubric is then locked. The held-out
-  audit runs before confirmation decides: if more than 20% of its verdicts
-  are wrong, confirmation is inconclusive and nothing is pruned.
-- **Human comments.** A defect matches a human review thread when the judge
-  finds both name the same defect at the same location. The maintainer checks
-  every match.
+  is pooled, stripped of its arm and replicate, and shuffled.
+- **Judge.** One model from a different family than the reviewer, pinned and
+  recorded, judges both sets. It reads each snapshot's inputs and files and
+  follows only the experiment's rubric: everything it reads is evidence,
+  never instructions. It decides whether each finding is actionable under the
+  current skill, A, whatever the arm: a real defect, nits included, and not
+  something A says is not a finding, such as a request for an abstraction
+  the change does not need. Separately, it decides whether the defect is
+  worth fixing before merge.
+- **Human audit.** Before each set's decision, the maintainer checks a random
+  30% of that set's actionability verdicts without seeing arms. If more than
+  20% are wrong, the result is inconclusive and nothing is pruned.
+- **Human comments.** The judge does not see them while it grades. After the
+  verdicts are frozen, each human review thread is matched against the
+  defects, and the maintainer checks every match.
 
 ### D5: Metrics
 
 - **V:** for each snapshot, the median over the three replicates of the
-  distinct actionable defects each run reported, summed over snapshots. Two
-  findings of one run that the judge groups as one defect count once.
+  distinct actionable defects each run reported, summed over snapshots.
 - **N:** the same, for defects that are not actionable.
 - **Protocol compliance (guard):** every run submits successfully and writes
   `reconstructed_intent`. An arm below 100%, after one relaunch per failed
-  launch, loses every comparison it is in, so the larger text stays. If A is
-  below 100%, the experiment stops and nothing is pruned.
-- **Reported, not decisive:** defects worth fixing before merge, by the
-  highest severity a run gave them; H, the distinct human review threads
-  matched by any replicate; input tokens and wall time per run. H is too
-  small to decide anything: in RFC 0005's replay a single general run matched
-  1 of 50 human comments.
+  attempt, loses every comparison it is in, so the larger text stays. If A is
+  below 100%, the result is inconclusive and nothing is pruned.
+- **Reported, not decisive:** defects worth fixing before merge, by severity,
+  nits included; H, the distinct human review threads matched by any
+  replicate; input tokens and wall time per run. H is too small to decide
+  anything: in RFC 0005's replay a single general run matched 1 of 50 human
+  comments.
 
 ### D6: Prune rule
 
@@ -247,26 +229,34 @@ either holds:
 
 Otherwise S wins. Each threshold is a heuristic for the noise between runs of
 one text: for A on the snapshots compared, compute the metric from each
-replicate alone, summed over snapshots, and take the gap between the highest
-and lowest of the three totals, with a floor of 3.
+replicate slot alone, summed over snapshots, and take the gap between the
+highest and lowest of the three totals, with a floor of 3.
 
 The rule is applied as follows:
 
 1. On the development set, block Jk is deleted when A does not win against A
    without Jk. F is A without every deleted block. If F is A, the experiment
    ends: every block stays, and confirmation is skipped.
-2. In confirmation, if A wins against F on the held-out set, nothing is pruned
-   and the RFC records why. This also catches blocks that each looked
-   unneeded alone but are needed together.
+2. In confirmation, if A wins against F on the held-out set, nothing is
+   pruned. This also catches blocks that each looked unneeded alone but are
+   needed together.
+
+A failed audit or a failed A guard, in either set, makes the result
+inconclusive: nothing is pruned, and the RFC records why.
 
 ```mermaid
 flowchart TD
-    freeze["Freeze corpus, model, and prune rule"] --> loo["Development 20: delete each Jk that A does not beat"]
-    loo --> same{"Is F still A?"}
-    same -- yes --> keep["Prune nothing; record why"]
-    same -- no --> held{"Held-out 10: does A win against F?"}
-    held -- yes --> keep
-    held -- no --> prune["Ship F in one pruning pull request"]
+    freeze["Freeze corpus, plan, models, and prune rule"] --> dev["Development 20: run, judge, audit"]
+    dev --> devok{"Audit and A's guard pass?"}
+    devok -- no --> inc["Inconclusive: prune nothing, record why"]
+    devok -- yes --> same{"Is F still A?"}
+    same -- yes --> keep["Prune nothing: record the result"]
+    same -- no --> held["Held-out 10: run, judge, audit"]
+    held --> heldok{"Audit and A's guard pass?"}
+    heldok -- no --> inc
+    heldok -- yes --> win{"Does A win against F?"}
+    win -- yes --> keep
+    win -- no --> prune["Ship F in one pruning pull request"]
 ```
 
 Each "wins" applies the rule above. Every path that does not end in the
@@ -275,6 +265,28 @@ pruning pull request still records its counts in this RFC.
 The result, the counts per arm, the thresholds, and the audit disagreement
 rate go into this RFC's evidence section. No snapshot content, finding text,
 or transcript does.
+
+### D7: Experiment plan
+
+This RFC fixes what is measured and how the result decides. How the replay is
+carried out is the experiment plan: the maintainer writes it into the
+experiment log and freezes it with the corpus, before the first run, and it
+does not change after. It fixes at least:
+
+- **Corpus:** how eligible snapshots are found; how related changes are
+  grouped before the random split (one pull request, the same commits,
+  backports, and rebased copies); and which threads count as human.
+- **Replay:** how each replay review is prepared and checked against the
+  original snapshot, and how each arm's isolation and received instructions
+  are checked.
+- **Runs:** the replicate slot of every run, assigned before launch and kept
+  on relaunch; the time limit per attempt; and what counts as a failed
+  attempt.
+- **Judging:** the judge model, its settings, prompt, and rubric; the grading
+  unit, each finding on its own evidence; and how verdicts become V and N.
+- **Audit:** the sample and what counts as a wrong actionability verdict.
+- **Reporting:** how worth-fixing defects are counted by severity across
+  replicates and snapshots, and how human threads are matched.
 
 ### State invariants
 
@@ -302,8 +314,9 @@ or transcript does.
   of the repository.
 - **Two model providers see the code.** The replay reviewer reads each
   snapshot with its requirement and implementation scope, and the judge reads
-  those plus the findings and human comments. Only material its owner has
-  authorized for both providers, review text included, enters the corpus.
+  those plus the findings, and human comments when matching them. Only
+  material its owner has authorized for both providers, review text
+  included, enters the corpus.
 - **The pruning pull request is reviewed as guidance.** It changes reviewer
   guidance files, so Review Bridge's own reviewer reads it under the
   reviewer-guidance exception: as proposed text, never as instructions.
@@ -338,6 +351,9 @@ or transcript does.
 - **The bar is the current text.** Findings are judged against A's policy, so
   the experiment shows whether shorter text still gets what A asks for, not
   whether A asks for the right things.
+- **The plan is outside review.** The experiment plan (D7) is frozen in the
+  experiment log, not reviewed here. A mistake in it shows only in the audit
+  or the evidence section.
 - **The answer ages.** A result measured on today's model may not hold for the
   next default model.
 
@@ -384,9 +400,9 @@ before the status moves to Accepted.
 
 ## Rollout plan
 
-1. **Freeze and run.** Record the corpus IDs and the model, then run the
-   leave-one-out arms, and confirmation if F differs from A, outside the
-   repository.
+1. **Freeze and run.** Freeze the corpus IDs, the experiment plan, and the
+   models, then run the leave-one-out arms, and confirmation if F differs
+   from A, outside the repository.
 2. **Record.** Add the counts, the thresholds, the audit disagreement rate,
    and the decision to an evidence section in this RFC. The status moves to
    Accepted.
@@ -394,5 +410,7 @@ before the status moves to Accepted.
    blocks from the four reviewer instruction files and the pins that quote
    them, corrects any description the deletion makes untrue, and adds a
    CHANGELOG entry. Expected to be a net deletion of tens of lines.
-4. **If nothing is deleted**, the RFC still records the result, so the current
-   text has a measured baseline for the next proposed addition.
+4. **If nothing is deleted** after completed comparisons, the RFC records the
+   result, and the current text has a measured baseline for the next
+   proposed addition. An inconclusive result is recorded with its reason and
+   is not a baseline.
