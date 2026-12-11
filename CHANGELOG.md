@@ -12,9 +12,9 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ### Internal
 
 - (#247) Draft RFC 0007 proposes a blinded ablation replay of the reviewer
-  skill's judgment guidance, with a prune rule frozen before the first run,
-  and one shared body for the four reviewer instruction files, checked by
-  `verify:build`.
+  skill's judgment guidance, with a prune rule frozen before the first run.
+  A block the rule does not keep is deleted from all four reviewer
+  instruction files.
 - (#246) A lens-review test now waits for the reviewer run it holds to exit
   before the fixture removes the store. Removing the store used to release
   that run, and its exit receipt could fail the cleanup with `ENOTEMPTY`.
