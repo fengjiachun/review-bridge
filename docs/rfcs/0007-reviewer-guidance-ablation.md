@@ -153,7 +153,6 @@ recorded in the experiment log by review ID and snapshot hash only.
 - Each is round one of an ordinary full review: not a continuation or a
   successor, with no errata, rulings, or uncommitted changes. Its inputs are
   then only the requirement, the implementation scope, the base, and the head.
-- Each has at least one human review thread on that snapshot, for H.
 - At most one snapshot per change, so no change appears in both sets.
 - Stratified by repository and patch size.
 - Excludes the changes of RFC 0005's replay, because the lens text was tuned
@@ -196,13 +195,15 @@ relaunches.
   something A says is not a finding, such as a request for an abstraction
   the change does not need. Separately, it decides whether the defect is
   worth fixing before merge.
-- **Human audit.** Before each set's decision, the maintainer checks a random
-  30% of that set's actionability verdicts without seeing arms. If more than
-  20% are wrong, the result is inconclusive and nothing is pruned.
+- **Human audit.** Before each set's decision, the maintainer checks 50 of
+  that set's actionability verdicts, drawn at random and stratified by arm,
+  without seeing arms. If more than 10 are wrong, the result is inconclusive
+  and nothing is pruned.
 - **Human comments.** The judge does not see them while it grades, nor the
   maintainer while auditing. Only after a set's verdicts, its audit result,
-  and its V and N are frozen are its human review threads matched against
-  the defects, and the maintainer checks every match.
+  and its V and N are frozen are its human review threads, on the snapshots
+  that have them, matched against the defects, and the maintainer checks
+  every match.
 
 ### D5: Metrics
 
@@ -216,9 +217,9 @@ relaunches.
   the result is inconclusive and nothing is pruned.
 - **Reported, not decisive:** defects worth fixing before merge, by severity,
   nits included; H, the distinct human review threads matched by any
-  replicate; input tokens and wall time per run. H is too small to decide
-  anything: in RFC 0005's replay a single general run matched 1 of 50 human
-  comments.
+  replicate, on the snapshots that have human threads; input tokens and wall
+  time per run. H is too small to decide anything: in RFC 0005's replay a
+  single general run matched 1 of 50 human comments.
 
 ### D6: Prune rule
 
@@ -347,8 +348,9 @@ does not change after. It fixes at least:
   Claude Desktop reviewers read, without a measurement on those models.
 - **Lens rounds are not measured.** A lens round's three runs read the pruned
   skill too. Lens reviews are optional, so the replay leaves them out.
-- **The judge is a model.** The 30% human audit measures how often the
-  maintainer disagrees with it; it does not bound its error. A judging error
+- **The judge is a model.** The human audit measures how often the
+  maintainer disagrees with it; it does not bound its error, and 50 verdicts
+  per set catch a judge that is often wrong, not a small bias. A judging error
   confined to one kind of finding, such as naming, moves most the arms that
   produce that kind.
 - **The bar is the current text.** Findings are judged against A's policy, so
