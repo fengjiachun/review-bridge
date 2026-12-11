@@ -196,9 +196,12 @@ relaunches.
   the change does not need. Separately, it decides whether the defect is
   worth fixing before merge.
 - **Human audit.** Before each set's decision, the maintainer checks 50 of
-  that set's actionability verdicts, drawn at random and stratified by arm,
-  without seeing arms. If more than 10 are wrong, the result is inconclusive
-  and nothing is pruned.
+  that set's actionability verdicts without seeing arms. The audit estimates
+  disagreement across verdicts, so each arm's share of the 50 is proportional
+  to its share of the set's verdicts, and the draw within an arm is random.
+  If more than 10 are wrong, the result is inconclusive and nothing is
+  pruned. A set with fewer than 50 verdicts is checked in full, with more
+  than 20% wrong making the result inconclusive.
 - **Human comments.** The judge does not see them while it grades, nor the
   maintainer while auditing. Only after a set's verdicts, its audit result,
   and its V and N are frozen are its human review threads, on the snapshots
@@ -217,9 +220,9 @@ relaunches.
   the result is inconclusive and nothing is pruned.
 - **Reported, not decisive:** defects worth fixing before merge, by severity,
   nits included; H, the distinct human review threads matched by any
-  replicate, on the snapshots that have human threads; input tokens and wall
-  time per run. H is too small to decide anything: in RFC 0005's replay a
-  single general run matched 1 of 50 human comments.
+  replicate, beside the number of human threads each set has, zero included;
+  input tokens and wall time per run. H is too small to decide anything: in
+  RFC 0005's replay a single general run matched 1 of 50 human comments.
 
 ### D6: Prune rule
 
