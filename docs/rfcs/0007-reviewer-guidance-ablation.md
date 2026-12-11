@@ -45,8 +45,9 @@ shipped (RFC 0005). The text the general reviewer reads every time never has.
 - **Weak evidence that the judgment text works.** The general skill already
   asks for test quality, the deletion test, and design simplification. Yet in
   RFC 0005's replay, four general runs found 29 distinct valid defects where
-  general plus lenses found 117. On a 30% sample, the stricter verifier this
-  RFC uses cut defects worth fixing and not a nit to roughly 19 against 15.
+  general plus lenses found 117. On a 30% sample, RFC 0005's stricter
+  verifier, counting defects worth fixing and not a nit, cut that to roughly
+  19 for the lens arm against 15 for the general runs.
   The general runs matched 2 of 50 human review comments where the lens arm
   matched 10. Both arms read the general paragraphs, so that replay could not
   say what they contribute. Whether they change what a general run reports is
@@ -198,9 +199,10 @@ relaunches.
 - **Human audit.** Before each set's decision, the maintainer checks a random
   30% of that set's actionability verdicts without seeing arms. If more than
   20% are wrong, the result is inconclusive and nothing is pruned.
-- **Human comments.** The judge does not see them while it grades. After the
-  verdicts are frozen, each human review thread is matched against the
-  defects, and the maintainer checks every match.
+- **Human comments.** The judge does not see them while it grades, nor the
+  maintainer while auditing. Only after a set's verdicts, its audit result,
+  and its V and N are frozen are its human review threads matched against
+  the defects, and the maintainer checks every match.
 
 ### D5: Metrics
 
@@ -208,9 +210,10 @@ relaunches.
   distinct actionable defects each run reported, summed over snapshots.
 - **N:** the same, for defects that are not actionable.
 - **Protocol compliance (guard):** every run submits successfully and writes
-  `reconstructed_intent`. An arm below 100%, after one relaunch per failed
-  attempt, loses every comparison it is in, so the larger text stays. If A is
-  below 100%, the result is inconclusive and nothing is pruned.
+  `reconstructed_intent`. Each replicate slot may be relaunched once; a slot
+  whose relaunch also fails is a failed run. An arm with a failed run loses
+  every comparison it is in, so the larger text stays. If A has a failed run,
+  the result is inconclusive and nothing is pruned.
 - **Reported, not decisive:** defects worth fixing before merge, by severity,
   nits included; H, the distinct human review threads matched by any
   replicate; input tokens and wall time per run. H is too small to decide
