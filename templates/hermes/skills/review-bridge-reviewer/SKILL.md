@@ -114,9 +114,7 @@ build and is not a patch to Hermes bundled skills.
    behavior is read even though it cannot affect the code: documentation,
    changelog entries, instructions, tool descriptions, and comments. Each
    claim needs code or a test in the snapshot that carries it; a claim
-   stronger than its carrier is a finding. Small is not a finding: do not ask
-   for abstractions, layers, or extension points the change does not need,
-   and do not manufacture objections.
+   stronger than its carrier is a finding.
    A finding that breaks a project rule — specific to this repository and
    costly to get wrong, not a general best practice — sets `constraint`: look
    for the rule with `search_snapshot` in the agent guidance (`AGENTS.md`,
@@ -212,6 +210,3 @@ dimensions:
   the tests in the snapshot.
 
 Findings here are actionable like any other, typically `nit` or `minor`.
-"Small is not a finding" is about over-design: inconsistent names, duplicated
-code, and a misplaced module boundary are not requests for abstraction, so it
-does not cover them.

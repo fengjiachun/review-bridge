@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft |
+| Status | Accepted |
 | Authors | Review Bridge contributors |
 | Created | 2026-12-11 |
 | Target release | TBD |
@@ -307,6 +307,80 @@ does not change after. It fixes at least:
   Protocol and safety blocks are byte-identical before and after, except that
   J6's two rules on the implementation scope take the wording in D1 when J6
   goes.
+
+## Evidence
+
+The experiment ran on 2026-12-11 and 2026-12-12. The plan, the corpus, and the
+models were frozen at 2026-12-11T11:30:24Z: reviewer `gpt-6.2-astra` at high
+effort through codex-cli 0.176.0-alpha.10 and the 0.29.0 installation, judge
+Claude Opus 5.5. The 30 snapshots come from two repositories, greptimedb and
+o11ybench, the only ones the maintainer cleared for sending to both model
+providers.
+
+### Development set
+
+20 snapshots, 7 arms, 3 replicates: 420 runs, 5,745 findings, which the judge
+grouped into 544 distinct defects.
+
+| Arm | V | N | Worth fixing: nit / minor / major / blocker | H |
+| --- | --- | --- | --- | --- |
+| A | 241 | 44 | 13 / 89 / 41 / 0 | 1 |
+| A without J1 | 224 | 44 | 13 / 84 / 41 / 1 | 1 |
+| A without J2 | 232 | 38 | 12 / 90 / 39 / 0 | 2 |
+| A without J3 | 228 | 42 | 10 / 92 / 39 / 0 | 1 |
+| A without J4 | 241 | 45 | 14 / 91 / 45 / 0 | 2 |
+| A without J5 | 240 | 51 | 16 / 89 / 43 / 0 | 2 |
+| A without J6 | 207 | 41 | 12 / 71 / 39 / 0 | 2 |
+
+Thresholds from A's three replicate slots: T_V = 8 (slot totals 235, 235,
+243) and T_N = 5 (46, 42, 47).
+
+- J1, J2, J3, and J6 stay: removing each loses 17, 9, 13, and 34 valid
+  defects, more than T_V. J2 clears the threshold by one.
+- J5 stays: removing it adds 7 defects that A does not want, more than T_N,
+  while V barely moves.
+- J4 goes: removing it changes V by 0 and N by 1.
+
+F is therefore A without J4.
+
+**Audit.** 1 of 50 verdicts wrong, against a limit of 10; 8 more could not be
+decided, and their verdicts stand. See the deviations below for who audited.
+
+**Human threads.** 14 of the 20 snapshots belong to a pull request, and 3
+human threads were left on a snapshot's exact tree. Matches were checked one
+by one. H is shown in the table; it decides nothing.
+
+**Cost and failures.** Per run, the median input of the reviewer and its approvals subagent is 3.3 to 4.0
+million tokens, about 95% cached, with 10,500 to 11,300 output tokens and 6.2
+to 6.9 minutes from launch to the reviewer's exit. Removing J6 is the only
+change that moves cost noticeably: about 10% fewer input tokens and 0.4
+minutes less. No run failed. Two attempts were not counted (deviation 1).
+
+### Confirmation set
+
+Not run. The maintainer decided to delete J4 on the development result
+alone, a step D6's rule would otherwise require confirming on the held-out
+set (deviation 3). F, A without J4, ships without that confirmation.
+
+### Deviations from the frozen plan
+
+1. **Instruction check.** The frozen check that no arm read reviewer guidance
+   flagged any tool call that mentioned `SKILL.md`, `.agents/`, or `.codex/`,
+   including files of the snapshot itself. Two first attempts were failed this
+   way after reading repository files. At 2026-12-11T11:42Z the check was
+   narrowed to guidance paths outside the snapshot, both attempts were judged
+   again as passing, and their relaunches were not counted.
+2. **Auditor.** The maintainer asked the architect to do the audits and
+   check the human-thread matches. The architect is the same model as the
+   judge, so the audit catches misread code, missed requirements, and
+   misapplied policy, but not a bias the two share. Each verdict was decided
+   from the snapshot before the judge's was read. On the first pass the
+   architect disagreed with 6 of 50; after reading the judge's reasons, 1
+   remained. Four of the six were the architect's own errors: two missed
+   requirement clauses, one misread a bound, and one came from a tool that
+   reported a deletion-only diff as no change.
+3. **Confirmation.** The held-out run was stopped on the maintainer's
+   decision after 5 of 60 runs; those runs are neither judged nor reported.
 
 ## Security considerations
 
