@@ -9,6 +9,13 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+### Changed
+
+- (#249) The reviewer instructions no longer say "Small is not a finding".
+  RFC 0007's ablation replay found that removing the rule changed neither
+  the valid nor the unwanted findings; the other five judgment blocks stay.
+  RFC 0007 records the evidence and is Accepted.
+
 ### Internal
 
 - (#248) RFC 0007's human audit checks 50 verdicts per set instead of 30%,
