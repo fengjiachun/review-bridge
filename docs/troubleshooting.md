@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Describes Review Bridge v0.29.0.
+Describes Review Bridge v0.30.0.
 
 ## Models, launch, and upgrades
 

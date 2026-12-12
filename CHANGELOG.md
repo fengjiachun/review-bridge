@@ -7,7 +7,7 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Unreleased
+## 0.30.0 - 2026-12-12
 
 ### Changed
 
@@ -18,6 +18,7 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Internal
 
+- (#250) Release 0.30.0.
 - (#248) RFC 0007's human audit checks 50 verdicts per set instead of 30%,
   and corpus snapshots no longer need a human review thread.
 - (#247) Draft RFC 0007 proposes a blinded ablation replay of the reviewer
