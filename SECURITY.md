@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest `0.29.x` release receives security fixes.
+Only the latest `0.30.x` release receives security fixes.
 
 ## Reporting a vulnerability
 

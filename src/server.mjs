@@ -90,7 +90,7 @@ const storeRoot = defaultStoreRoot();
 const server = new McpServer(
   {
     name: `review-bridge-${role}`,
-    version: "0.29.0",
+    version: "0.30.0",
   },
   {
     instructions:
