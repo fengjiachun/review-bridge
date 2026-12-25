@@ -302,22 +302,26 @@ test("a bound reviewer server serves only its own lens round", async (t) => {
   assert.deepEqual((await boundCall("list_pending_reviews", {})).map((row) => row.id), [review.id]);
   assert.equal((await boundCall("read_snapshot_file", { review_id: review.id, round: 1, path: "file.txt" })).content, "after\n");
   const refused = /bound to review/;
+  const necessity_report = { necessity: "Real", design: "Lean", code: "Lean", comments: "None", tests: "None" };
   await assert.rejects(boundCall("open_review", { review_id: otherReview.id }), refused);
   await assert.rejects(boundCall("read_snapshot_file", { review_id: otherReview.id, round: 1, path: "file.txt" }), refused);
   await assert.rejects(boundCall("read_review_artifact", { review_id: otherReview.id, round: 1, artifact: "patch.diff" }), refused);
   await assert.rejects(boundCall("search_snapshot", { review_id: otherReview.id, round: 1, pattern: "only-in-other" }), refused);
-  await assert.rejects(boundCall("submit_review", { review_id: otherReview.id, findings: [] }), refused);
+  await assert.rejects(boundCall("submit_review", { review_id: otherReview.id, findings: [], necessity_report }), refused);
   await assert.rejects(boundCall("open_review", { review_id: "rb-2026-01-01T000000-000Z-0badf00d" }), refused);
-  await assert.rejects(unbound("submit_review", { review_id: review.id, findings: [] }), /only from its bound runs/);
+  await assert.rejects(unbound("submit_review", { review_id: review.id, findings: [], necessity_report }), /only from its bound runs/);
 
   await lensCalls.tests("submit_review", { review_id: review.id, findings: [finding("Tests one")] });
   await lensCalls.design("submit_review", { review_id: review.id, findings: [finding("Design one")] });
-  await boundCall("submit_review", { review_id: review.id, findings: [] });
-  assert.deepEqual((await current.loadReview(context.store, review.id)).findings.map((entry) => [entry.title, entry.lens]),
+  await boundCall("submit_review", { review_id: review.id, findings: [], necessity_report });
+  const closed = await current.loadReview(context.store, review.id);
+  assert.deepEqual(closed.findings.map((entry) => [entry.title, entry.lens]),
     [["Tests one", "tests"], ["Design one", "design"]]);
+  assert.deepEqual(closed.necessity_report, necessity_report);
+  assert.ok(closed.rounds[0].runs.every((entry) => !Object.hasOwn(entry, "necessity_report")));
   await assert.rejects(boundCall("open_review", { review_id: review.id }), /only during the lens round/);
   await assert.rejects(context.core.openReview(context.store, review.id, "CODEX_TASK", bound(review.id, "tests")), /only during the lens round/);
-  await resolveAll(context, await current.loadReview(context.store, review.id), "fixed");
+  await resolveAll(context, closed, "fixed");
   await current.prepareRereview(context.store, review.id);
   assert.deepEqual(await boundCall("list_pending_reviews", {}), []);
   const decisions = ["F-001", "F-002"].map((id) => ({ finding_id: id, decision: "resolved", rationale: "Fixed" }));

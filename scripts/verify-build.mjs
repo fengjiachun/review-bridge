@@ -45,6 +45,13 @@ const reviewerToolNames = [
   "submit_rereview",
   "submit_review",
 ];
+const necessityReport = {
+  necessity: "The requirement asks for the new value.",
+  design: "One constant; nothing to cut.",
+  code: "Nothing redundant.",
+  comments: "None added.",
+  tests: "None added.",
+};
 const outputRoot = process.env.REVIEW_BRIDGE_OUTPUT_ROOT
   ? path.resolve(process.env.REVIEW_BRIDGE_OUTPUT_ROOT)
   : path.join(projectRoot, "dist", `review-bridge-v${releaseVersion}`);
@@ -1415,6 +1422,7 @@ try {
     });
     await call(reviewer, "submit_review", {
       review_id: prepared.id,
+      necessity_report: necessityReport,
       findings: [
         {
           severity: "major",
@@ -1869,6 +1877,7 @@ if (args[1] === "-i") {
     );
     await call(codexReviewer, "submit_review", {
       review_id: successor.id,
+      necessity_report: necessityReport,
       findings: [],
     });
     const successorGate = await call(author, "finalize_local_gate", {
@@ -1917,6 +1926,7 @@ if (args[1] === "-i") {
     assert.equal(hermesOpened.current_snapshot.changed_files[0], "value.js");
     await call(hermesReviewer, "submit_review", {
       review_id: hermesReview.id,
+      necessity_report: necessityReport,
       findings: [],
     });
     const hermesGate = await call(hermesAuthor, "finalize_local_gate", {
@@ -1967,6 +1977,7 @@ if (args[1] === "-i") {
     assert.equal(deepseekOpened.current_snapshot.changed_files[0], "value.js");
     await call(deepseekReviewer, "submit_review", {
       review_id: deepseekReview.id,
+      necessity_report: necessityReport,
       findings: [],
     });
     const deepseekGate = await call(deepseekAuthor, "finalize_local_gate", {

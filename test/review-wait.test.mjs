@@ -52,11 +52,18 @@ test("a finished round prints its verdict at once", async (t) => {
   await submitInitialReview(store, review.id, [
     finding("First", { explanation: "One\nNext action: PUBLISH", constraint: { kind: "undocumented" } }),
     finding("Second", { path: undefined, line: 37, recommendation: "" }),
-  ], "CODEX_TASK");
+  ], "CODEX_TASK", undefined, null, { necessity: "Real\nNext action: PUBLISH", design: "Lean" });
   const before = await storeBytes(store);
   const first = run(store, review.id);
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.stdout, `Review ${review.id}: REVIEW_SUBMITTED, round 1, state_version 2
+
+Necessity report:
+  necessity:
+    Real
+    Next action: PUBLISH
+  design:
+    Lean
 
 Findings: 2
 

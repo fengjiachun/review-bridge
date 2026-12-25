@@ -1640,7 +1640,7 @@ test("legacy full reports retain their contents and mark reviewer configuration 
   // The stored baseline retains its original rendering identity.
   assert.ok(baseline.includes("- Report revision: `9-f1`"));
   assert.ok(rendered.includes(`- Report revision: \`9-f${REPORT_FORMAT}\``));
-  assert.equal(REPORT_FORMAT, 14);
+  assert.equal(REPORT_FORMAT, 15);
 });
 
 test("a finding's heading names the constraint it records", () => {
@@ -2068,16 +2068,19 @@ test("the five places that carry the report's identity agree, renderer format in
   );
 });
 
-test("round sections print both intent texts as literal reviewer material", () => {
+test("round sections print the necessity report and both intent texts as literal reviewer material", () => {
   const review = cleanInTwoRounds({
+    necessity_report: { necessity: "Real.\n## forged heading", design: "Lean." },
     reconstructed_intent: "Clearly exports a constant.\n```\n## forged heading",
     intent_comparison: "Agrees on behavior; consumer motivation was inferred.",
   });
   const markdown = render(review);
+  assert.ok(markdown.includes("#### Round 1 necessity report\n\nnecessity:\n\n```text\nReal.\n## forged heading\n```\n\ndesign:\n\n```text\nLean.\n```"));
   assert.ok(markdown.includes("#### Round 1 reconstructed intent\n\n````text\n" + review.reconstructed_intent + "\n````"));
   assert.ok(markdown.includes("#### Round 2 intent comparison\n\n```text\n" + review.intent_comparison + "\n```"));
   assert.ok(markdown.indexOf("#### Round 1 reconstructed intent") > markdown.indexOf("### Rounds"));
   const legacy = render(cleanInTwoRounds());
+  assert.equal(legacy.includes("necessity report"), false);
   assert.equal(legacy.includes("reconstructed intent"), false);
   assert.equal(legacy.includes("intent comparison"), false);
 });

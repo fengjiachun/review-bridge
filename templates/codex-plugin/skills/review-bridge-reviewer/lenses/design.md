@@ -9,7 +9,7 @@ material is a finding.
 
 Report only defects worth fixing before merge, and no nits. That bar also
 covers any other defect you notice outside this lens. Submit findings only,
-with `submit_review`: write no `reconstructed_intent`.
+with `submit_review`: write no `necessity_report` or `reconstructed_intent`.
 
 Look for a simpler shape worth adopting before merge. Three cases qualify:
 
