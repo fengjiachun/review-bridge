@@ -7,7 +7,7 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Unreleased
+## 0.31.0 - 2026-12-25
 
 ### Added
 
@@ -19,6 +19,17 @@ convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
   submit none. The wait command and the full review report
   (`REPORT_FORMAT` 15) print the report, and the workflow skill presents it to
   the user.
+
+### Fixed
+
+- (#251) Move `hono` to 4.13.28, clearing the production advisory
+  GHSA-fchq-xxfc-3c5m so the CI audit passes again. It affects only Hono's
+  AWS Lambda adapters. The package arrives through
+  `@modelcontextprotocol/sdk`.
+
+### Internal
+
+- (#253) Release 0.31.0.
 
 ## 0.30.0 - 2026-12-12
 
