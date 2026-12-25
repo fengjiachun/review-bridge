@@ -47,7 +47,8 @@ Commit the change first: publication requires a clean checkout whose `HEAD`
 is the gated head, so a commit made after review means reviewing again.
 The system captures an **immutable snapshot** of the change and hands it to a
 reviewer that had no part in writing it. The reviewer reads the snapshot,
-never your live working tree, and submits structured findings. No findings
+never your live working tree, and submits structured findings with a required
+report on whether the change is needed and what in it could be cut. No findings
 means `CLEAN`. A review that has not been continued, has used its last allowed round,
 and has only `minor` or `nit` findings open can also be gated; the gate lists them.
 

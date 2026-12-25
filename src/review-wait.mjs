@@ -11,8 +11,9 @@ const POLL_MS = 1000;
 const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
 
   Wait until a review no longer waits for its reviewer, then print the
-  verdict: every finding after a first round; after a rereview, its decisions
-  and the findings still open. Returns at once when the review is not waiting.
+  verdict: the necessity report and every finding after a first round; after a
+  rereview, its decisions and the findings still open. Returns at once when
+  the review is not waiting.
 
   The wait also ends when a reviewer process that launch_local_reviewer
   started for the current round has exited without submitting a verdict; in a
@@ -27,8 +28,9 @@ const USAGE = `Usage: review-wait.mjs <review_id> [--store <path>]
   --help          Show this help.
 
   Control, text-direction and line-separator characters in ledger text are
-  shown as \\uXXXX escapes, except that explanations, recommendations and
-  decision rationales keep newlines and tabs; get_review returns the exact text.
+  shown as \\uXXXX escapes, except that explanations, recommendations,
+  decision rationales and the necessity report keep newlines and tabs;
+  get_review returns the exact text.
 
   Read-only: nothing is written, and no lock is taken.
   Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited
@@ -61,6 +63,8 @@ function renderVerdict(review) {
   return [
     ...(rereview ? ["", "Rereview decisions:", ...review.rereview_decisions.flatMap((entry) =>
       ["", escape(`${entry.finding_id} ${entry.decision}`), block(entry.rationale)])] : []),
+    ...(rereview || review.necessity_report == null ? [] : ["", "Necessity report:",
+      ...Object.entries(review.necessity_report).flatMap(([field, text]) => [`  ${field}:`, block(text)])]),
     "", `${rereview ? "Open findings" : "Findings"}: ${findings.length}`,
     ...findings.flatMap(renderFinding),
     "", `Next action: ${reviewSummary(review).action_required}`,

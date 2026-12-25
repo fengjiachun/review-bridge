@@ -47,7 +47,7 @@ The server started with `--role reviewer`. The summary is the first sentence of 
 | `read_snapshot_file` | Read a repository file exactly as it existed in the selected review round. | `review_id`, `round`, `path` |
 | `search_snapshot` | Search text across the reviewed Git tree and captured working-tree overlays. | `review_id`, `round`, `pattern` |
 | `submit_rereview` | Decide every prior finding and report any new findings. | `review_id`, `decisions`, `new_findings` |
-| `submit_review` | Submit structured initial findings and optional reconstructed_intent: what the code appears to do, distinguishing clear behavior from inference. | `review_id`, `findings` |
+| `submit_review` | Submit structured initial findings, the necessity_report, and optional reconstructed_intent: what the code appears to do, distinguishing clear behavior from inference. | `review_id`, `findings`, `necessity_report` |
 
 ## Review wait command
 
@@ -58,8 +58,9 @@ The result of `launch_local_reviewer` adds `wait_command`: the shell line that r
 Usage: review-wait.mjs <review_id> [--store <path>]
 
   Wait until a review no longer waits for its reviewer, then print the
-  verdict: every finding after a first round; after a rereview, its decisions
-  and the findings still open. Returns at once when the review is not waiting.
+  verdict: the necessity report and every finding after a first round; after a
+  rereview, its decisions and the findings still open. Returns at once when
+  the review is not waiting.
 
   The wait also ends when a reviewer process that launch_local_reviewer
   started for the current round has exited without submitting a verdict; in a
@@ -74,8 +75,9 @@ Usage: review-wait.mjs <review_id> [--store <path>]
   --help          Show this help.
 
   Control, text-direction and line-separator characters in ledger text are
-  shown as \uXXXX escapes, except that explanations, recommendations and
-  decision rationales keep newlines and tabs; get_review returns the exact text.
+  shown as \uXXXX escapes, except that explanations, recommendations,
+  decision rationales and the necessity report keep newlines and tabs;
+  get_review returns the exact text.
 
   Read-only: nothing is written, and no lock is taken.
   Exit 0: the review is not waiting for a reviewer; 3: a reviewer exited

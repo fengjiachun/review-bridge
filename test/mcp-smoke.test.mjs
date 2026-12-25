@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { REVIEWER_PROVIDERS, prepareReview, prepareRereview, submitResolutions } from "../src/core.mjs";
+import { REVIEWER_PROVIDERS, getReview, prepareReview, prepareRereview, submitResolutions } from "../src/core.mjs";
 import { commit, fixture, git } from "./helpers/repository-fixture";
 
 const serverPath = path.resolve("src/server.mjs");
@@ -413,7 +413,7 @@ test("MCP errors preserve StoreError code and retryability details", async (t) =
   try {
     const result = await reviewer.callTool({
       name: "submit_review",
-      arguments: { review_id: reviewId, findings: [] },
+      arguments: { review_id: reviewId, findings: [], necessity_report: necessityReport },
     });
     assert.equal(result.isError, true);
     const payload = JSON.parse(result.content[0].text);
@@ -563,6 +563,46 @@ test("start_publication takes a baseline file instead of an inline payload", asy
   );
 });
 
+const necessityReport = {
+  necessity: "Callers read the old value; app.js shows it.",
+  design: "One constant; nothing to cut.",
+  code: "Nothing redundant.",
+  comments: "None added.",
+  tests: "None added.",
+};
+
+test("submit_review refuses a submission without a complete necessity report", async (t) => {
+  const { root, repository, store, baseSha } = await fixture();
+  t.after(() => fsp.rm(root, { recursive: true, force: true }));
+  await fsp.writeFile(path.join(repository, "app.js"), "export const value = 2;\n");
+  const prepared = await prepareReview(store, {
+    repositoryPath: repository,
+    baseRef: baseSha,
+    requirement: "Export the new value.",
+    implementationScope: "app.js",
+    reviewerProvider: "CLAUDE_DESKTOP",
+  });
+  const reviewer = await connectClient("reviewer", store);
+  t.after(() => reviewer.close());
+  const submit = (report) => reviewer.callTool({
+    name: "submit_review", arguments: { review_id: prepared.id, findings: [], ...report },
+  });
+  const incomplete = Object.keys(necessityReport).flatMap((field) => {
+    const { [field]: _, ...missing } = necessityReport;
+    return [missing, { ...necessityReport, [field]: " \n" }];
+  });
+  for (const report of [{}, ...incomplete.map((necessity_report) => ({ necessity_report }))]) {
+    const refused = await submit(report);
+    assert.equal(refused.isError, true, JSON.stringify(report));
+    assert.match(refused.content[0].text, /necessity_report/);
+  }
+  assert.equal((await getReview(store, prepared.id)).status, "WAITING_FOR_REVIEW");
+  assert.notEqual((await submit({ necessity_report: necessityReport })).isError, true);
+  const closed = await getReview(store, prepared.id);
+  assert.equal(closed.status, "CLEAN");
+  assert.deepEqual(closed.necessity_report, necessityReport);
+});
+
 test("MCP preserves immutable intent texts and only serves the reconstruction in round two", async (t) => {
   const { root, repository, store, baseSha } = await fixture();
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
@@ -590,12 +630,12 @@ test("MCP preserves immutable intent texts and only serves the reconstruction in
   assert.equal(Object.hasOwn(opened, "reconstructed_intent"), false);
   const intent = "  Clearly exports 2.\nInferred: consumers need a new constant.  ";
   const findings = [{ severity: "major", title: "Missing coverage", explanation: "The exported value has no test." }];
-  await call(reviewer, "submit_review", { findings, reconstructed_intent: intent });
+  await call(reviewer, "submit_review", { findings, necessity_report: necessityReport, reconstructed_intent: intent });
   const afterInitial = await call(author, "get_review");
   assert.equal(afterInitial.reconstructed_intent, intent);
   assert.equal(Object.hasOwn(await call(reviewer, "open_review"), "reconstructed_intent"), false);
   const repeated = await reviewer.callTool({
-    name: "submit_review", arguments: { review_id: prepared.id, findings: [], reconstructed_intent: "Changed reading" },
+    name: "submit_review", arguments: { review_id: prepared.id, findings: [], necessity_report: necessityReport, reconstructed_intent: "Changed reading" },
   });
   assert.equal(repeated.isError, true);
   assert.match(JSON.parse(repeated.content[0].text).error, /not waiting for its initial review/);

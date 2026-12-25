@@ -176,6 +176,15 @@ const findingSchema = z.object({
     ),
 });
 
+const necessityField = (description) => z.string().trim().min(1).max(20_000).describe(description);
+const necessityReportSchema = z.object({
+  necessity: necessityField("The problem the change solves, the evidence that it occurs, and whether the change is in proportion to it."),
+  design: necessityField("Needless or over-abstracted design, and the simpler shape."),
+  code: necessityField("Redundant or ineffective code."),
+  comments: necessityField("Redundant or ineffective comments."),
+  tests: necessityField("Redundant or ineffective tests."),
+}).describe("Required. Every field says what you checked and concluded, also when there is nothing to cut. Report each problem named here as a finding too.");
+
 const verificationSchema = z
   .string()
   .min(1)
@@ -791,10 +800,11 @@ if (role === "author") {
     {
       title: "Submit initial review",
       description:
-        "Submit structured initial findings and optional reconstructed_intent: what the code appears to do, distinguishing clear behavior from inference. Both are immutable after submission. Outside a lens round an empty array marks the current snapshot CLEAN. In a lens round a submission records only this run's findings and, from the general run, its intent; a tests or design run's intent is dropped. The verdict forms when all three runs have submitted, CLEAN only when all three submitted no findings.",
+        "Submit structured initial findings, the necessity_report, and optional reconstructed_intent: what the code appears to do, distinguishing clear behavior from inference. All are immutable after submission. Outside a lens round an empty array marks the current snapshot CLEAN. In a lens round a submission records only this run's findings and, from the general run, its necessity_report and intent; a tests or design run takes no necessity_report, and its intent is dropped. The verdict forms when all three runs have submitted, CLEAN only when all three submitted no findings.",
       inputSchema: {
         review_id: z.string(),
         findings: z.array(findingSchema),
+        ...(lens == null ? { necessity_report: necessityReportSchema } : {}),
         reconstructed_intent: z.string().min(1).max(200_000).optional(),
       },
     },
@@ -806,6 +816,7 @@ if (role === "author") {
         reviewerProvider,
         input.reconstructed_intent,
         binding,
+        input.necessity_report,
       ),
   );
 

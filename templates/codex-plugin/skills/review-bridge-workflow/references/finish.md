@@ -2,7 +2,9 @@
 
 Only if publication is authorized, continue to [Publish through GitHub](publication.md).
 
-- If the reviewer returns `CLEAN`, call `finalize_local_gate`.
+- If the reviewer returns `CLEAN`, call `finalize_local_gate`. When round one
+  returned it, first present the reviewer's `necessity_report` to the user,
+  every field, from the `wait_command` output or `get_review`.
 - If a round-two `CONTINUABLE_FINDINGS` or `HUMAN_REQUIRED` review's summary
   reports `FINALIZE_LOCAL_GATE`, every open finding is `minor` or `nit`.
   Present each one from `active_findings`, then call `finalize_local_gate`;

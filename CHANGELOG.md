@@ -7,6 +7,19 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Unreleased
+
+### Added
+
+- (#252) Round one now judges whether the change is needed and whether it
+  could be smaller. The reviewer instructions gain a step for it, and
+  `submit_review` requires a `necessity_report` with the fields `necessity`,
+  `design`, `code`, `comments`, and `tests`; a submission with a missing or
+  blank field is refused. The `tests` and `design` runs of a lens review
+  submit none. The wait command and the full review report
+  (`REPORT_FORMAT` 15) print the report, and the workflow skill presents it to
+  the user.
+
 ## 0.30.0 - 2026-12-12
 
 ### Changed

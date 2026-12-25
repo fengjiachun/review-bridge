@@ -1076,6 +1076,7 @@ function publicReview(review) {
     requirement: review.requirement,
     implementation_scope: review.implementation_scope,
     rationale: review.rationale ?? null,
+    ...(review.necessity_report == null ? {} : { necessity_report: review.necessity_report }),
     ...(review.reconstructed_intent == null ? {} : { reconstructed_intent: review.reconstructed_intent }),
     ...(review.intent_comparison == null ? {} : { intent_comparison: review.intent_comparison }),
     reviewer_provider: reviewerProviderFor(review),
@@ -2098,6 +2099,7 @@ export async function submitInitialReview(
   reviewerProvider = "CLAUDE_DESKTOP",
   reconstructedIntent,
   binding = null,
+  necessityReport,
 ) {
   return withReviewMutationLock(storeRoot, reviewId, () =>
     submitInitialReviewWhileLocked(
@@ -2107,6 +2109,7 @@ export async function submitInitialReview(
       reviewerProvider,
       reconstructedIntent,
       binding,
+      necessityReport,
     ),
   );
 }
@@ -2122,6 +2125,7 @@ async function submitInitialReviewWhileLocked(
   reviewerProvider,
   reconstructedIntent,
   binding,
+  necessityReport,
 ) {
   const review = await loadReview(storeRoot, reviewId);
   requireReviewer(review, reviewerProvider, binding);
@@ -2154,6 +2158,7 @@ async function submitInitialReviewWhileLocked(
     }
     entry.findings = findings.map(({ id, ...finding }) => finding);
     if (intent !== undefined) entry.reconstructed_intent = intent;
+    if (necessityReport !== undefined) entry.necessity_report = necessityReport;
     entry.submitted_at = now();
     if (runs.some((candidate) => candidate.submitted_at == null)) {
       await saveReview(storeRoot, review);
@@ -2164,13 +2169,16 @@ async function submitInitialReviewWhileLocked(
       candidate.run === "general" ? finding : { ...finding, lens: candidate.run }),
     ).map((finding, index) => ({ id: findingId(index), ...finding }));
     if (runs[0].reconstructed_intent !== undefined) review.reconstructed_intent = runs[0].reconstructed_intent;
+    if (runs[0].necessity_report !== undefined) review.necessity_report = runs[0].necessity_report;
     for (const candidate of runs) {
       delete candidate.findings;
       delete candidate.reconstructed_intent;
+      delete candidate.necessity_report;
     }
   } else {
     review.findings = findings;
     if (intent !== undefined) review.reconstructed_intent = intent;
+    if (necessityReport !== undefined) review.necessity_report = necessityReport;
   }
   // Each verdict records the errata watermark the server last witnessed
   // being served to the reviewer through open_review, so which decision

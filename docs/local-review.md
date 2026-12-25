@@ -32,6 +32,16 @@ optional free text is submitted with `submit_review`, stored unchanged, and
 cannot be replaced by another submission. Round-one `open_review` serves
 neither the rationale nor a reconstructed intent.
 
+`submit_review` also requires a `necessity_report`. Its `necessity` field says
+which problem the change solves, what shows that the problem occurs, and
+whether the change is in proportion to it; `design`, `code`, `comments`, and
+`tests` each say what is redundant, ineffective, or over-abstracted, or why
+nothing is. The server refuses a submission with a missing or blank field; it
+does not judge the text. Only the `tests` and `design` runs of a lens review
+submit none. Problems in the report are also submitted as findings. The author
+presents the report to you after round one, and the wait command and the full
+review report print it.
+
 The pending review has a `review_id` and starts in `WAITING_FOR_REVIEW`.
 Use `get_review_summary` for the compact state, next action, current snapshot,
 and active versus all-time finding counts.
@@ -42,9 +52,9 @@ line that runs the packaged `server/review-wait.mjs` for this review and this
 store. The author runs it in the background. It reads the ledger until one of
 two things happens:
 
-- The review no longer waits for a reviewer. It prints every finding in full
-  after round one, or the decisions and the findings still open after a
-  rereview, then the next action, and exits 0.
+- The review no longer waits for a reviewer. It prints the necessity report and
+  every finding in full after round one, or the decisions and the findings
+  still open after a rereview, then the next action, and exits 0.
 - A launched reviewer, or any one run of a lens round, has exited without
   submitting a verdict. It prints the exit receipt and the `process.log` path
   and exits 3, and `launch_local_reviewer` can start a replacement.

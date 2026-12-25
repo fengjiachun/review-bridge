@@ -318,6 +318,10 @@ function roundsSection(review) {
       rows,
     ),
     ...roundStrategySections(review),
+    ...(review.necessity_report == null ? [] : [
+      "#### Round 1 necessity report",
+      ...Object.entries(review.necessity_report).flatMap(([field, text]) => [`${field}:`, block(text)]),
+    ]),
     ...(review.reconstructed_intent == null ? [] : [
       "#### Round 1 reconstructed intent",
       block(review.reconstructed_intent),
@@ -770,7 +774,7 @@ export function summaryDigest(summary) {
 // Raise it by one in any change that alters the Markdown this module renders
 // -- wording, ordering, a new line, a heading -- so the reports the previous
 // version wrote stay readable at their own names.
-export const REPORT_FORMAT = 14;
+export const REPORT_FORMAT = 15;
 
 // `r<state_version>[-p<revision>-s<summary digest>]-f<format>` with a review,
 // `p<revision>-s<summary digest>-f<format>` without one.
