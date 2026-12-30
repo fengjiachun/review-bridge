@@ -7,6 +7,15 @@ describes, and merges deliberately absent from the prose are listed under an
 `### Internal` heading in the same entry. Earlier entries predate the
 convention. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Unreleased
+
+### Fixed
+
+- (#255) When the Codex configuration names no model, a reasoning effort
+  chosen without a model is checked against the model Codex marks as default,
+  and the reviewer is launched with that model; before, the launch was refused.
+  `list_reviewer_models` marks that model with `is_default` on each entry.
+
 ## 0.31.0 - 2026-12-25
 
 ### Added
