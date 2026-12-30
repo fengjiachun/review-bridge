@@ -153,7 +153,7 @@ export async function reviewerRequest(runtime, { model, reasoning_effort }) {
   const { configured_model, models } = await queryCodexModels(runtime);
   const name = model ?? configured_model ?? models.find((candidate) => candidate.is_default)?.model;
   if (name == null) {
-    throw new Error("Neither the Codex configuration nor Codex's model list names a model to check the reasoning effort against; choose a model too. Nothing was launched.");
+    throw new Error("The Codex configuration names no model and Codex marks no default model to check the reasoning effort against; choose a model too. Nothing was launched.");
   }
   const entry = models.find((candidate) => candidate.model === name);
   if (entry == null) {
