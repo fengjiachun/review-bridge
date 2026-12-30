@@ -43,7 +43,8 @@ gpt-6.2-sol at max effort". The author lists the models this host's Codex
 offers (`list_reviewer_models`), with each model's supported efforts, and
 launches with your choice. A model Codex does not list, or an effort the model
 does not support, is refused; the author never substitutes another. An effort
-chosen without a model is checked against the configured model, and the
+chosen without a model is checked against the configured model, or, when the
+configuration names none, against the model Codex marks as default; the
 reviewer is started with that model even if the configuration changes before
 launch. The choice
 carries to the review's later rounds until you choose again; a new review or a
@@ -64,7 +65,7 @@ connection (Codex, Claude, Hermes, DeepSeek Harness) uses the same tools:
 | Step | Tool | Result |
 | --- | --- | --- |
 | Prepare | `prepare_review` | Immutable snapshot and pending review |
-| Choose (only when asked) | `list_reviewer_models` | The configured model, the `high` default, and each listed model's supported efforts |
+| Choose (only when asked) | `list_reviewer_models` | The configured model (null when the configuration names none; Codex's default model, marked `is_default`, is then used), the `high` default, and each listed model's supported efforts |
 | Start | `launch_local_reviewer` | An independent Codex process, at `high` effort unless another was chosen |
 | Inspect | `get_review_summary` | Requested configuration, process identity and exit record when available; ledger verdict remains authoritative |
 

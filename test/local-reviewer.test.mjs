@@ -8,7 +8,7 @@ import path from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { listReviewerModels, queryCodexModels, reviewerRuntime, startLocalReviewer } from "../src/local-reviewer.mjs";
+import { listReviewerModels, queryCodexModels, reviewerRequest, reviewerRuntime, startLocalReviewer } from "../src/local-reviewer.mjs";
 import {
   appendReviewErratum, getReviewSummary, launchLocalReviewer, loadReview, prepareRereview, prepareReview,
   submitInitialReview, submitResolutions,
@@ -165,15 +165,15 @@ test("the author lists the reviewer models and launches with a chosen model and 
   const client = new Client({ name: "claude-author-fixture", version: "1" });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.resolve("src/server.mjs"), "--role", "author"], env: { ...process.env, REVIEW_BRIDGE_HOME: store }, stderr: "pipe" }));
   t.after(() => client.close());
-  // The configured model, not the catalog's isDefault entry, and the launcher's
+  // The configured model, not the catalog's default entry, and the launcher's
   // high, not the configuration's effort, are the defaults.
   assert.deepEqual(await call(client, "list_reviewer_models", {}), {
     reviewer_provider: "CODEX_TASK", available: true, configured_model: "fixture-luna",
     default_reasoning_effort: { value: "high", source: "launcher default" },
     models: [
-      { model: "fixture-sol", display_name: "Fixture Sol", reasoning_efforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
-      { model: "fixture-luna", display_name: "Fixture Luna", reasoning_efforts: ["low", "medium", "high", "xhigh", "max"] },
-      { model: "fixture-mini", display_name: "Fixture Mini", reasoning_efforts: ["low", "medium"] },
+      { model: "fixture-sol", display_name: "Fixture Sol", is_default: true, reasoning_efforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
+      { model: "fixture-luna", display_name: "Fixture Luna", is_default: false, reasoning_efforts: ["low", "medium", "high", "xhigh", "max"] },
+      { model: "fixture-mini", display_name: "Fixture Mini", is_default: false, reasoning_efforts: ["low", "medium"] },
     ],
   });
   assert.equal((await call(client, "list_reviewer_models", { reviewer_provider: "HERMES" })).available, false);
@@ -216,9 +216,7 @@ test("a chosen model or effort is refused unless listed and supported, and carri
   setEnv(t, { RB_TEST_MODELS: "fixture-luna" });
   await assert.rejects(launchLocalReviewer(store, review.id, review.state_version, { model: "fixture-sol" }), /Model fixture-sol is not in Codex's model list/);
   delete process.env.RB_TEST_MODELS;
-  setEnv(t, { RB_TEST_CONFIG_MODEL: "" });
-  await assert.rejects(launchLocalReviewer(store, review.id, review.state_version, { reasoningEffort: "max" }), /configuration names no model/);
-  process.env.RB_TEST_CONFIG_MODEL = "fixture-hidden";
+  setEnv(t, { RB_TEST_CONFIG_MODEL: "fixture-hidden" });
   await assert.rejects(launchLocalReviewer(store, review.id, review.state_version, { reasoningEffort: "max" }), /configured model fixture-hidden is not in Codex's model list/);
   delete process.env.RB_TEST_CONFIG_MODEL;
   const untouched = await loadReview(store, review.id);
@@ -264,6 +262,43 @@ test("a chosen model or effort is refused unless listed and supported, and carri
   const supported = await launchLocalReviewer(store, mini.id, mini.state_version, { model: "fixture-mini", reasoningEffort: "medium" });
   assert.deepEqual(supported.reviewer_configuration.requested, { model: "fixture-mini", reasoning_effort: "medium", model_source: "selected", reasoning_effort_source: "selected" });
   assert.equal((await waitForExit(supported.reviewer_dispatch.attempt_root)).code, 0);
+});
+
+test("with no configured model, an effort is checked against and launched with Codex's default model", async (t) => {
+  const { repository, store, base } = await fixture(t);
+  setEnv(t, { RB_TEST_CONFIG_MODEL: "" });
+  const review = await prepareReview(store, {
+    repositoryPath: repository, baseRef: base, requirement: "Change content",
+    implementationScope: "file.txt", reviewerProvider: "CODEX_TASK",
+  });
+  const launched = await launchLocalReviewer(store, review.id, review.state_version, { reasoningEffort: "ultra" });
+  assert.deepEqual(launched.reviewer_configuration.requested, { model: "fixture-sol", reasoning_effort: "ultra", model_source: "configuration", reasoning_effort_source: "selected" });
+  assert.equal((await waitForExit(launched.reviewer_dispatch.attempt_root)).code, 0);
+  const args = await executedArgs(store);
+  assert.equal(args[args.indexOf("--model") + 1], "fixture-sol");
+});
+
+test("with no configured model and no default model, an effort is refused and nothing is launched", async (t) => {
+  const { repository, store, base } = await fixture(t);
+  setEnv(t, { RB_TEST_CONFIG_MODEL: "", RB_TEST_MODELS: "fixture-luna,fixture-mini" });
+  const review = await prepareReview(store, {
+    repositoryPath: repository, baseRef: base, requirement: "Change content",
+    implementationScope: "file.txt", reviewerProvider: "CODEX_TASK",
+  });
+  await assert.rejects(launchLocalReviewer(store, review.id, review.state_version, { reasoningEffort: "high" }),
+    /Neither the Codex configuration nor Codex's model list names a model .*Nothing was launched\./);
+  const untouched = await loadReview(store, review.id);
+  assert.equal(untouched.state_version, review.state_version);
+  assert.equal(untouched.rounds[0].reviewer_dispatch, undefined);
+});
+
+test("a configured model wins over Codex's default model", async (t) => {
+  const { store } = await fixture(t);
+  const listed = await listReviewerModels(store, "CODEX_TASK");
+  assert.equal(listed.configured_model, "fixture-luna");
+  assert.deepEqual(listed.models.filter((entry) => entry.is_default).map((entry) => entry.model), ["fixture-sol"]);
+  assert.deepEqual(await reviewerRequest(await reviewerRuntime(store), { reasoning_effort: "max" }),
+    { model: "fixture-luna", reasoning_effort: "max", model_source: "configuration", reasoning_effort_source: "selected" });
 });
 
 test("a launch whose review changes while the model listing runs reserves no attempt", async (t) => {
