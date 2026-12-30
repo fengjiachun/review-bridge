@@ -108,7 +108,7 @@ export async function queryCodexModels(runtime, { timeoutMs = 30000, maxOutputBy
           throw new Error("Invalid Codex model capabilities");
         }
         models.push({
-          model: entry.model, display_name: entry.displayName ?? null,
+          model: entry.model, display_name: entry.displayName ?? null, is_default: entry.isDefault === true,
           reasoning_efforts: entry.supportedReasoningEfforts.map((e) => e.reasoningEffort),
         });
       }
@@ -151,9 +151,9 @@ export async function reviewerRequest(runtime, { model, reasoning_effort }) {
   };
   if (model == null && reasoning_effort == null) return requested;
   const { configured_model, models } = await queryCodexModels(runtime);
-  const name = model ?? configured_model;
+  const name = model ?? configured_model ?? models.find((candidate) => candidate.is_default)?.model;
   if (name == null) {
-    throw new Error("The Codex configuration names no model to check the reasoning effort against; choose a model too. Nothing was launched.");
+    throw new Error("The Codex configuration names no model and Codex marks no default model to check the reasoning effort against; choose a model too. Nothing was launched.");
   }
   const entry = models.find((candidate) => candidate.model === name);
   if (entry == null) {
@@ -162,8 +162,8 @@ export async function reviewerRequest(runtime, { model, reasoning_effort }) {
   if (!entry.reasoning_efforts.includes(requested.reasoning_effort)) {
     throw new Error(`Model ${name} does not support reasoning effort ${requested.reasoning_effort}; it supports ${entry.reasoning_efforts.join(", ")}. Nothing was launched.`);
   }
-  // The configured model that was checked is the one launched, even if the
-  // configuration changes before the reviewer starts.
+  // The configured or default model that was checked is the one launched, even
+  // if the configuration changes before the reviewer starts.
   return { model: name, ...requested };
 }
 
